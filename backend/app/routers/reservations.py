@@ -239,6 +239,12 @@ def check_in(
                 (reservation_id,),
             ).fetchone()
             conn.execute("update rooms set status = 'occupied' where id = %s", (current["room_id"],))
+            # Folio dibuka saat check-in (1:1 dengan reservasi); idempoten bila sudah ada.
+            conn.execute(
+                "insert into folios (reservation_id) values (%s) "
+                "on conflict (reservation_id) do nothing",
+                (reservation_id,),
+            )
 
     log_audit(
         pool,
