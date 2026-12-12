@@ -10,6 +10,7 @@ class Settings(BaseSettings):
     session_cookie_name: str = "griya_session"
     session_ttl_minutes: int = 480
     session_secret: str = "dev-only-change-me"
+    session_cookie_secure: bool = False
 
 
 @lru_cache

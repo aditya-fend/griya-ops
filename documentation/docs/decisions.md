@@ -43,3 +43,8 @@ Dokumen ini mencatat keputusan arsitektur, asumsi, dan trade-off yang diambil se
 ## 10. Konsistensi `folios.subtotal` dari `folio_charges`
 - **Keputusan:** `folios.subtotal` dihitung ulang di **service layer** (dalam satu transaksi DB atomik dengan `SELECT ... FOR UPDATE` pada baris `folios`) setiap kali ada penambahan atau void pada `folio_charges` (`SUM(amount) WHERE voided_at IS NULL`), bukan melalui DB trigger. Dalam transaksi yang sama, `service_charge_amount`, `pb1_amount`, dan `total` wajib dihitung ulang sesuai urutan pembulatan pada Keputusan #7 agar `CHECK (total = subtotal + service_charge_amount + pb1_amount)` selalu terpenuhi.
 - **Alasan:** Menjaga logika perhitungan pajak & subtotal tetap eksplisit, mudah diuji di `pytest`, dan bebas dari side-effect tersembunyi di trigger.
+
+## 11. Mekanisme Sesi: Cookie Tertandatangani + Reload User per Request
+- **Keputusan:** Session cookie (`HttpOnly`, `SameSite=Lax`) berisi `uid`, `iat`, `exp` yang ditandatangani HMAC-SHA256 dengan `session_secret`. Tidak ada tabel `sessions`; setiap request memuat ulang user dari DB (`role`, `deleted_at`) sebelum otorisasi. CSRF memakai pola double-submit: cookie `griya_csrf` (dapat dibaca JS) harus sama dengan header `X-CSRF-Token` untuk semua method non-GET/HEAD/OPTIONS; endpoint login dikecualikan karena belum punya sesi.
+- **Alasan:** Skema 7 tabel tidak perlu ditambah, sementara perubahan role atau penonaktifan user langsung berlaku pada request berikutnya (sesi efektif dapat dicabut). Token kedaluwarsa diverifikasi dari `exp`.
+- **Trade-off:** Tidak ada pencabutan sesi individual di server (logout hanya menghapus cookie). Bila nanti dibutuhkan "logout semua perangkat", perlu tabel `sessions` dan perubahan skema.

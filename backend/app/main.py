@@ -5,6 +5,7 @@ from fastapi.responses import JSONResponse
 
 from .config import Settings, get_settings
 from .db import create_pool
+from .routers.auth import router as auth_router
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -23,6 +24,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app = FastAPI(title="GriyaOps API", lifespan=lifespan)
     app.state.settings = settings
     app.state.pool = pool
+    app.include_router(auth_router)
 
     @app.get("/healthz")
     def healthz() -> JSONResponse:
