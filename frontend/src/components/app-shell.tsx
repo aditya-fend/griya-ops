@@ -11,6 +11,9 @@ const NAV = [
   { href: "/rooms", label: "Kamar" },
   { href: "/reservations", label: "Reservasi" },
   { href: "/folios", label: "Folio" },
+  { href: "/pos", label: "POS" },
+  { href: "/shifts", label: "Shift" },
+  { href: "/reports", label: "Laporan" },
 ];
 
 const ROLE_LABEL: Record<Role, string> = {
