@@ -1,16 +1,17 @@
 # Deploy — GriyaOps
 
 > **Pilih platform:**
+> - **NixOS (rekomendasi):** lihat [`README-NIXOS.md`](README-NIXOS.md) + [`nixos.nix`](nixos.nix)
 > - **Ubuntu/Debian (systemd + nginx):** lihat di bawah
-> - **NixOS:** lihat [`README-NIXOS.md`](README-NIXOS.md) + [`nixos.nix`](nixos.nix)
 
 ---
 
 ## Ubuntu/Debian (systemd + nginx)
 
-Berkas di folder ini adalah target deploy Fase 1–2 (API + PostgreSQL). UI Next.js
-menyusul; setelah siap, tambahkan unit `griya-web.service` dan arahkan `location /`
-di `nginx.conf` ke `127.0.0.1:3000`.
+Berkas di folder ini target deploy API + PostgreSQL untuk VM Debian/Ubuntu.
+UI Next.js (`griya-web.service`) dan proxy frontend tersedia di `nixos.nix`
+(NixOS) — untuk distro lain, salin pola dari `nixos.nix` section `griya-web`
+dan `nginx virtualHosts`.
 
 ## 1. Prasyarat VM (Ubuntu/Debian)
 

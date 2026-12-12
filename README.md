@@ -31,7 +31,7 @@ Walkthrough: login → kamar → reservasi → check-in → folio → POS → sh
 |---|---|
 | **Data integrity di level DB** | Anti double-booking via `EXCLUDE USING gist (tstzrange &&)` — bukan hanya aplikasi. `NUMERIC(12,2)` + `CHECK` invariant folio total. `btree_gist` extension. |
 | **RBAC enforced di backend** | 14 baris `Resource × Action × Role` via FastAPI dependencies. UI hanya mengikuti, bukan sumber keamanan. 104 tes pytest (allowed + denied). |
-| **Audit trail + PII redaction** | `audit_logs` mencatat mutasi sensitif, 401/403, dengan `actor_label` untuk unauthenticated. `guest_name`/`guest_phone` di-redact. |
+| **Audit trail + PII redaction** | `audit_logs` mencatat mutasi sensitif (CRUD users, reservations, folios, folio_charges, staff_shifts) dan 401/403, dengan `actor_label` untuk unauthenticated. `guest_name`/`guest_phone` di-redact. Note: `report.night_audit` (GET) log `actor_id=None` + `actor_label=IP` karena tidak set `request.state.user_id`. |
 | **Void-not-delete** | `folio_charges` tidak pernah di-`DELETE`; hanya `voided_at` + `void_reason` (Manager/Admin). |
 | **IoT via MQTT** | Room status update real-time: `occupied/vacant/cleaning_needed` → `occupied/available/cleaning`. Worker toleran broker mati. |
 | **Deploy NixOS deklaratif** | Satu file `deploy/nixos.nix`: PostgreSQL, Mosquitto, nginx, 2 systemd service. `nixos-rebuild switch` = deploy. |
@@ -80,7 +80,14 @@ Test       pytest (104 tes) · bun lint · bun build
 ```bash
 # Di VM NixOS, import module ke /etc/nixos/configuration.nix:
 #   imports = [ ... /path/to/griya-ops/deploy/nixos.nix ];
-#   services.griya-ops = { ... };  # lihat deploy/README-NIXOS.md
+#   services.griya-ops = {
+#     enable = true;
+#     domain = "griya.local";
+#     repoSrc = "/path/ke/repo/griya-ops";  # path lokal repo Anda
+#     database = { ... };
+#     sessionSecretFile = "...";
+#   };
+# Lihat deploy/README-NIXOS.md untuk detail penuh.
 sudo nixos-rebuild switch
 systemctl status griya-api griya-web
 ```

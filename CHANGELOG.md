@@ -43,7 +43,8 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/) dan
   `/folios`, `/pos`, `/shifts`, `/reports`, `/users`, `/login`), loading/empty/error
   states, Motion animations, Gunungan 3D header, responsive mobile.
 - **Deploy NixOS:** `deploy/nixos.nix` (PostgreSQL, Mosquitto, nginx, 2 systemd
-  service), `deploy/README-NIXOS.md`. `nixos-rebuild switch` = deploy.
+  service) + `deploy/README-NIXOS.md`. Option `repoSrc` untuk path lokal repo.
+  `nixos-rebuild switch` = deploy.
 - **Asset demo:** `assets/demo.mp4` (video walkthrough), `assets/login.png`,
   `assets/rooms.png` (screenshot).
 

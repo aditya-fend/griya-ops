@@ -17,7 +17,7 @@ Read before planning or editing:
 
 Rules:
 - Never invent files, endpoints, tables, columns, or test results. Inspect the repo first.
-- Note current repo state: `frontend/` is a Next.js + TypeScript scaffold (`bun`) without feature pages yet; `backend/` (FastAPI + pytest), `db/`, `deploy/`, `docker-compose.yml`, `CHANGELOG.md`, `README.md` exist and cover Phases 1–2 of the API. `scripts/` (IoT simulator) arrives in Phase 4. Git history starts at `a89e4c2` on `main`; feature work lands on focused branches.
+- Note current repo state: all Phases 1–4 complete. `frontend/` has 8 production pages (App Router + TypeScript + bun); `backend/` (FastAPI + pytest, 104 tests) covers RBAC, folios, POS, shifts, reports, MQTT worker; `db/` (7 tables + btree_gist EXCLUDE constraint); `deploy/` (nixos.nix + nginx.conf + griya-api.service); `scripts/iot_simulator.py`; `documentation/` full set. Git history on `main`; feature work on focused branches.
 
 ---
 
@@ -26,7 +26,7 @@ Rules:
 - **Backend:** Python **FastAPI**, Pydantic, PostgreSQL (`psycopg` / SQLAlchemy), `pytest` (pin Python version & package manager such as `uv` when initializing `backend/`).
 - **Database:** PostgreSQL with `btree_gist` extension.
 - **Auth:** HTTP-only session cookie (`SameSite=Lax` + CSRF token) with `argon2`/`bcrypt` password hashing. No stateless JWT.
-- **Infra:** Docker Compose (`docker compose up` + `db/seed.sql`), `deploy/` (`nginx` + `systemd` tested on local VM).
+- **Infra:** Docker Compose (`docker compose up` + `db/seed.sql`), `deploy/` (`nginx` + `systemd` for Debian/Ubuntu; `nixos.nix` for NixOS declarative deploy).
 
 ---
 
@@ -47,12 +47,12 @@ Rules:
 ---
 
 ## 4. Phased Scope & Definition of Done (DoD)
-- **Phase 1–2 (MVP):** DB schema + `seed.sql`, Auth + RBAC, Rooms + Reservations + Folios, anti double-booking, `audit_logs` (incl. 403 & PII redaction), `backend/legacy/night_audit.py` + analysis notes, `docker-compose.yml`, `deploy/`, `CHANGELOG.md`, `documentation/docs/staff-guide-id.md`.
-  - **DoD:** `docker compose up` works with demo accounts; `pytest` covers the 10 core RBAC rows (allowed + denied, ~30 assertions) and double-booking rejection (DB & API).
-- **Phase 3 (Domain Plus):** POS `folio_charges`, HR `staff_shifts`, Night Audit report (Service Charge + PB1 10%), plus RBAC tests for the 4 `folio_charges` & `staff_shifts` rows.
-- **Phase 4 (Optional IoT):** `mqtt_worker.py` + `scripts/iot_simulator.py` mapping `occupied | vacant | cleaning_needed` -> `occupied | available | cleaning`.
+- **Phase 1–2 (MVP) — DONE:** DB schema + `seed.sql`, Auth + RBAC, Rooms + Reservations + Folios, anti double-booking, `audit_logs` (incl. 403 & PII redaction), `backend/legacy/night_audit.py` + analysis notes, `docker-compose.yml`, `deploy/`, `CHANGELOG.md`, `documentation/docs/staff-guide-id.md`.
+  - **DoD met:** `docker compose up` works with demo accounts; `pytest` covers the 10 core RBAC rows (allowed + denied, ~30 assertions) and double-booking rejection (DB & API).
+- **Phase 3 (Domain Plus) — DONE:** POS `folio_charges`, HR `staff_shifts`, Night Audit report (Service Charge + PB1 10%), plus RBAC tests for the 4 `folio_charges` & `staff_shifts` rows.
+- **Phase 4 (Optional IoT) — DONE:** `mqtt_worker.py` + `scripts/iot_simulator.py` mapping `occupied | vacant | cleaning_needed` -> `occupied | available | cleaning`.
 
-Do not build Phase 3–4 features until Phase 1–2 DoD passes.
+All phases complete. `deploy/nixos.nix` provides declarative NixOS deployment (PostgreSQL, Mosquitto, nginx, systemd services).
 
 ---
 
