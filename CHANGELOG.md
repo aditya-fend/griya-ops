@@ -31,9 +31,12 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/) dan
   matematika folio, sesi/CSRF, dan constraint seed.
 - **Dokumentasi:** `documentation/docs/decisions.md` #11 (mekanisme sesi) dan
   simulasi modul legacy `backend/legacy/night_audit.py` beserta analisisnya.
+- **Infra:** `docker-compose.yml` (PostgreSQL 16 + API, schema/seed dimuat otomatis),
+  `backend/Dockerfile`, `deploy/nginx.conf`, `deploy/griya-api.service`,
+  `deploy/README.md`, dan `README.md` dengan panduan "Cara mencoba dalam 5 menit".
 
 ### Belum tersedia (Fase 3–4)
+- UI web Next.js (scaffold tersedia, halaman fitur belum dibuat).
 - `folio_charges` (POS F&B/laundry) dan HR `staff_shifts`.
 - Night audit report (Service Charge + PB1) dan UI laporan.
 - MQTT worker + simulator IoT.
-- `docker-compose.yml`, `deploy/` (nginx + systemd), dan panduan staf final.

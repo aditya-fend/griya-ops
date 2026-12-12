@@ -1,0 +1,27 @@
+[Unit]
+Description=GriyaOps API (FastAPI + uvicorn)
+Documentation=https://github.com/griya-persada/griya-ops
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=griya
+Group=griya
+WorkingDirectory=/opt/griya-ops/backend
+EnvironmentFile=/opt/griya-ops/backend/.env
+ExecStart=/opt/griya-ops/backend/.venv/bin/uvicorn app.main:app \
+    --host 127.0.0.1 --port 8000 --workers 2 --proxy-headers
+Restart=on-failure
+RestartSec=3s
+TimeoutStopSec=15s
+
+# Hardening dasar
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/opt/griya-ops/backend
+
+[Install]
+WantedBy=multi-user.target

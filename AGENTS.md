@@ -17,7 +17,7 @@ Read before planning or editing:
 
 Rules:
 - Never invent files, endpoints, tables, columns, or test results. Inspect the repo first.
-- Note current repo state: `frontend/` is a Next.js + TypeScript scaffold (`bun`); `backend/`, `db/`, `scripts/`, `deploy/`, `docker-compose.yml`, `CHANGELOG.md`, `README.md` are created during implementation phases. Git is initialized with no commits yet (create a clean baseline commit before feature branches).
+- Note current repo state: `frontend/` is a Next.js + TypeScript scaffold (`bun`) without feature pages yet; `backend/` (FastAPI + pytest), `db/`, `deploy/`, `docker-compose.yml`, `CHANGELOG.md`, `README.md` exist and cover Phases 1–2 of the API. `scripts/` (IoT simulator) arrives in Phase 4. Git history starts at `a89e4c2` on `main`; feature work lands on focused branches.
 
 ---
 

@@ -1,0 +1,39 @@
+# GriyaOps — environment demo lokal (Fase 1–2: database + API).
+# `db/schema.sql` lalu `db/seed.sql` dimuat otomatis saat volume DB masih kosong.
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: griyaops
+      POSTGRES_USER: griya
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-griya}
+      TZ: Asia/Jakarta
+      PGTZ: Asia/Jakarta
+    volumes:
+      - griya-db:/var/lib/postgresql/data
+      - ./db/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+      - ./db/seed.sql:/docker-entrypoint-initdb.d/02-seed.sql:ro
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U griya -d griyaops"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  api:
+    build:
+      context: ./backend
+    environment:
+      GRIYA_DATABASE_URL: postgresql://griya:${POSTGRES_PASSWORD:-griya}@db:5432/griyaops
+      GRIYA_SESSION_SECRET: ${GRIYA_SESSION_SECRET:-dev-only-change-me}
+      GRIYA_SESSION_COOKIE_SECURE: "false"
+      TZ: Asia/Jakarta
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "8000:8000"
+
+volumes:
+  griya-db:
