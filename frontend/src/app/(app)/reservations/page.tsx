@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { motion } from "motion/react";
+import { useCallback, useMemo, useState } from "react";
 
 import { EmptyState, ErrorState, SkeletonRows } from "@/components/data-states";
 import { StatusBadge } from "@/components/status-badge";
@@ -17,6 +18,20 @@ const FILTERS: { value: "all" | ReservationStatus; label: string }[] = [
   { value: "checked_out", label: "Selesai" },
   { value: "cancelled", label: "Dibatalkan" },
 ];
+
+const EASE = [0, 0, 0.2, 1] as const;
+
+const containerVariants = {
+  hidden: {},
+  show: {
+    transition: { duration: 0.5, ease: EASE, staggerChildren: 0.07 },
+  },
+};
+
+const itemVariants = {
+  hidden: { opacity: 0, y: 14 },
+  show: { opacity: 1, y: 0, transition: { duration: 0.5, ease: EASE } },
+};
 
 type FormState = {
   guest_name: string;
@@ -51,9 +66,15 @@ export default function ReservationsPage() {
   const [busyId, setBusyId] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
 
-  const roomById = new Map((rooms.data ?? []).map((room) => [room.id, room]));
+  const roomById = useMemo(
+    () => new Map((rooms.data ?? []).map((room) => [room.id, room])),
+    [rooms.data],
+  );
   const rows = reservations.data ?? [];
-  const visible = filter === "all" ? rows : rows.filter((row) => row.status === filter);
+  const visible = useMemo(
+    () => (filter === "all" ? rows : rows.filter((row) => row.status === filter)),
+    [filter, rows],
+  );
 
   function openForm() {
     setActionError(null);
@@ -109,28 +130,38 @@ export default function ReservationsPage() {
   const error = reservations.error ?? rooms.error;
 
   return (
-    <section className="space-y-4">
-      <header className="flex flex-wrap items-end justify-between gap-3">
+    <motion.section variants={containerVariants} initial="hidden" animate="show" className="space-y-5">
+      {/* Header */}
+      <motion.header
+        variants={itemVariants}
+        className="flex flex-col gap-3 rounded-card bg-white p-4 shadow-sm sm:flex-row sm:items-center sm:justify-between"
+      >
         <div>
-          <h1 className="text-2xl font-bold text-ink">Reservasi</h1>
-          <p className="mt-1 text-sm text-muted">
-            Buat reservasi, check-in, dan check-out tamu.
-          </p>
+          <h1 className="text-2xl font-bold text-[#0F172A]">Reservasi</h1>
+          <p className="mt-0.5 text-sm text-[#475569]">Buat reservasi, check-in, dan check-out tamu.</p>
         </div>
         <button
           type="button"
           onClick={openForm}
           disabled={rooms.data === null}
-          className="rounded-control bg-brand px-4 py-2 text-sm font-semibold text-white hover:bg-brand-hover disabled:opacity-60"
+          className="rounded-control bg-[#15803D] px-4 py-2 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-[#14532D] disabled:opacity-60"
         >
           + Reservasi baru
         </button>
-      </header>
+      </motion.header>
 
-      <div role="tablist" aria-label="Filter status reservasi" className="flex flex-wrap gap-1">
+      {/* Filter tabs */}
+      <motion.div
+        variants={itemVariants}
+        role="tablist"
+        aria-label="Filter status reservasi"
+        className="flex flex-wrap gap-2"
+      >
         {FILTERS.map((item) => {
           const count =
-            item.value === "all" ? rows.length : rows.filter((row) => row.status === item.value).length;
+            item.value === "all"
+              ? rows.length
+              : rows.filter((row) => row.status === item.value).length;
           const active = filter === item.value;
           return (
             <button
@@ -139,26 +170,34 @@ export default function ReservationsPage() {
               type="button"
               aria-selected={active}
               onClick={() => setFilter(item.value)}
-              className={`rounded-control px-3 py-1.5 text-sm font-medium ${
-                active ? "bg-brand text-white" : "bg-surface text-muted hover:text-ink"
+              className={`rounded-full px-3.5 py-1.5 text-sm font-medium transition-colors ${
+                active
+                  ? "bg-[#15803D] text-white"
+                  : "bg-[#F8FAFC] text-[#334155] hover:bg-[#DCFCE7] hover:text-[#14532D]"
               }`}
             >
-              {item.label} <span className="num text-xs opacity-80">({count})</span>
+              {item.label}{" "}
+              <span className={`num text-xs ${active ? "text-white/70" : "text-[#64748B]"}`}>
+                ({count})
+              </span>
             </button>
           );
         })}
-      </div>
+      </motion.div>
 
+      {/* Action error */}
       {actionError ? (
-        <p role="alert" className="rounded-control bg-bad-bg px-3 py-2 text-sm text-bad-fg">
-          {actionError}
-        </p>
+        <motion.div variants={itemVariants} role="alert" className="rounded-card bg-red-50 px-4 py-3">
+          <p className="text-sm font-medium text-red-800">{actionError}</p>
+        </motion.div>
       ) : null}
 
+      {/* Create form */}
       {formOpen && form ? (
-        <form
+        <motion.form
+          variants={itemVariants}
           onSubmit={createReservation}
-          className="grid gap-4 rounded-card border border-line bg-surface p-4 sm:grid-cols-2 lg:grid-cols-3"
+          className="grid gap-4 rounded-card bg-white p-5 shadow-sm sm:grid-cols-2 lg:grid-cols-3"
         >
           <Field label="Nama tamu" htmlFor="guest_name">
             <input
@@ -221,118 +260,130 @@ export default function ReservationsPage() {
             <button
               type="submit"
               disabled={pending}
-              className="rounded-control bg-brand px-4 py-2 text-sm font-semibold text-white hover:bg-brand-hover disabled:opacity-60"
+              className="rounded-control bg-[#15803D] px-4 py-2 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-[#14532D] disabled:opacity-60"
             >
               {pending ? "Menyimpan…" : "Simpan"}
             </button>
             <button
               type="button"
               onClick={() => setFormOpen(false)}
-              className="rounded-control border border-line px-4 py-2 text-sm font-medium text-ink hover:bg-canvas"
+              className="rounded-control bg-[#F8FAFC] px-4 py-2 text-sm font-medium text-[#334155] transition-colors hover:bg-[#F1F5F9]"
             >
               Batal
             </button>
           </div>
-        </form>
+        </motion.form>
       ) : null}
 
-      {loading ? <SkeletonRows rows={4} columns={5} /> : null}
+      {/* Loading */}
+      {loading ? (
+        <motion.div variants={itemVariants} aria-hidden="true">
+          <SkeletonRows rows={4} columns={5} />
+        </motion.div>
+      ) : null}
 
+      {/* Error */}
       {!loading && error ? (
-        <ErrorState
-          message={error}
-          onRetry={() => {
-            reservations.reload();
-            rooms.reload();
-          }}
-        />
+        <motion.div variants={itemVariants}>
+          <ErrorState
+            message={error}
+            onRetry={() => {
+              reservations.reload();
+              rooms.reload();
+            }}
+          />
+        </motion.div>
       ) : null}
 
+      {/* Empty */}
       {!loading && !error && rows.length === 0 ? (
-        <EmptyState
-          title="Belum ada reservasi"
-          description="Buat reservasi baru untuk tamu yang akan menginap."
-          action={
-            <button
-              type="button"
-              onClick={openForm}
-              className="rounded-control bg-brand px-4 py-2 text-sm font-semibold text-white hover:bg-brand-hover"
-            >
-              + Reservasi baru
-            </button>
-          }
-        />
+        <motion.div variants={itemVariants}>
+          <EmptyState
+            title="Belum ada reservasi"
+            description="Buat reservasi baru untuk tamu yang akan menginap."
+            action={
+              <button
+                type="button"
+                onClick={openForm}
+                className="rounded-control bg-[#15803D] px-4 py-2 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-[#14532D]"
+              >
+                + Reservasi baru
+              </button>
+            }
+          />
+        </motion.div>
       ) : null}
 
+      {/* Empty — filter */}
       {!loading && !error && rows.length > 0 && visible.length === 0 ? (
-        <EmptyState
-          title="Tidak ada reservasi dengan status ini"
-          description="Pilih filter lain untuk melihat reservasi lainnya."
-        />
+        <motion.div variants={itemVariants}>
+          <EmptyState
+            title="Tidak ada reservasi dengan status ini"
+            description="Pilih filter lain untuk melihat reservasi lainnya."
+          />
+        </motion.div>
       ) : null}
 
+      {/* Table */}
       {!loading && !error && visible.length > 0 ? (
-        <>
-          <ul className="space-y-2 lg:hidden">
-            {visible.map((row) => (
-              <li key={row.id} className="rounded-card border border-line bg-surface p-4">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="font-semibold text-ink">{row.guest_name}</span>
-                  <StatusBadge kind="reservation" status={row.status} />
-                </div>
-                <p className="mt-1 text-sm text-muted">
-                  Kamar{" "}
-                  <span className="num text-ink">
+        <motion.div
+          variants={itemVariants}
+          className="overflow-x-auto rounded-card bg-white shadow-sm"
+        >
+          <table className="w-full min-w-[760px] text-left text-sm">
+            <thead>
+              <tr className="border-b border-[#E2E8F0] bg-[#F8FAFC]">
+                <th scope="col" className="px-4 py-3 text-xs font-semibold uppercase tracking-wide text-[#334155]">
+                  Tamu
+                </th>
+                <th scope="col" className="px-4 py-3 text-xs font-semibold uppercase tracking-wide text-[#334155]">
+                  Kamar
+                </th>
+                <th scope="col" className="px-4 py-3 text-xs font-semibold uppercase tracking-wide text-[#334155]">
+                  Check-in
+                </th>
+                <th scope="col" className="px-4 py-3 text-xs font-semibold uppercase tracking-wide text-[#334155]">
+                  Check-out
+                </th>
+                <th scope="col" className="px-4 py-3 text-xs font-semibold uppercase tracking-wide text-[#334155]">
+                  Status
+                </th>
+                <th scope="col" className="px-4 py-3 text-xs font-semibold uppercase tracking-wide text-[#334155]">
+                  Aksi
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {visible.map((row, i) => (
+                <motion.tr
+                  key={row.id}
+                  initial={{ opacity: 0, y: 6 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.3, ease: EASE, delay: 0.08 + i * 0.035 }}
+                  className="border-b border-[#F1F5F9] transition-colors last:border-0 hover:bg-[#F8FAFC]"
+                >
+                  <td className="px-4 py-3">
+                    <span className="font-semibold text-[#0F172A]">{row.guest_name}</span>
+                    <span className="num block text-xs text-[#475569]">{row.guest_phone}</span>
+                  </td>
+                  <td className="num px-4 py-3 text-[#0F172A]">
                     {roomById.get(row.room_id)?.room_number ?? "—"}
-                  </span>{" "}
-                  · {row.guest_phone}
-                </p>
-                <p className="num mt-1 text-xs text-muted">
-                  {formatDateTime(row.check_in)} – {formatDateTime(row.check_out)}
-                </p>
-                <div className="mt-3 flex flex-wrap gap-2">{actions(row)}</div>
-              </li>
-            ))}
-          </ul>
-
-          <div className="hidden overflow-x-auto rounded-card border border-line bg-surface lg:block">
-            <table className="w-full min-w-[760px] text-left text-sm">
-              <thead className="border-b border-line text-xs uppercase tracking-wide text-muted">
-                <tr>
-                  <th scope="col" className="px-4 py-3 font-medium">Tamu</th>
-                  <th scope="col" className="px-4 py-3 font-medium">Kamar</th>
-                  <th scope="col" className="px-4 py-3 font-medium">Check-in</th>
-                  <th scope="col" className="px-4 py-3 font-medium">Check-out</th>
-                  <th scope="col" className="px-4 py-3 font-medium">Status</th>
-                  <th scope="col" className="px-4 py-3 font-medium">Aksi</th>
-                </tr>
-              </thead>
-              <tbody>
-                {visible.map((row) => (
-                  <tr key={row.id} className="border-b border-line last:border-0">
-                    <td className="px-4 py-3">
-                      <span className="font-semibold text-ink">{row.guest_name}</span>
-                      <span className="num block text-xs text-muted">{row.guest_phone}</span>
-                    </td>
-                    <td className="num px-4 py-3 text-ink">
-                      {roomById.get(row.room_id)?.room_number ?? "—"}
-                    </td>
-                    <td className="num px-4 py-3 text-muted">{formatDateTime(row.check_in)}</td>
-                    <td className="num px-4 py-3 text-muted">{formatDateTime(row.check_out)}</td>
-                    <td className="px-4 py-3">
-                      <StatusBadge kind="reservation" status={row.status} />
-                    </td>
-                    <td className="px-4 py-3">
-                      <div className="flex flex-wrap gap-2">{actions(row)}</div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </>
+                  </td>
+                  <td className="num px-4 py-3 text-[#475569]">{formatDateTime(row.check_in)}</td>
+                  <td className="num px-4 py-3 text-[#475569]">{formatDateTime(row.check_out)}</td>
+                  <td className="px-4 py-3">
+                    <StatusBadge kind="reservation" status={row.status} />
+                  </td>
+                  <td className="px-4 py-3">
+                    <div className="flex flex-wrap gap-2">{actions(row)}</div>
+                  </td>
+                </motion.tr>
+              ))}
+            </tbody>
+          </table>
+        </motion.div>
       ) : null}
-    </section>
+    </motion.section>
   );
 
   function actions(row: Reservation) {
@@ -362,12 +413,12 @@ export default function ReservationsPage() {
         </ActionButton>
       );
     }
-    return <span className="text-xs text-muted">—</span>;
+    return <span className="text-xs text-[#64748B]">—</span>;
   }
 }
 
 const inputClass =
-  "mt-1 w-full rounded-control border border-line px-3 py-2 text-sm text-ink focus:border-brand";
+  "mt-1 w-full rounded-control bg-[#F8FAFC] px-3 py-2 text-sm text-[#0F172A] transition-colors hover:bg-[#F1F5F9] focus:outline-none focus:ring-2 focus:ring-[#15803D]/30";
 
 function Field({
   label,
@@ -380,7 +431,7 @@ function Field({
 }) {
   return (
     <div>
-      <label htmlFor={htmlFor} className="block text-sm font-medium text-ink">
+      <label htmlFor={htmlFor} className="block text-sm font-medium text-[#0F172A]">
         {label}
       </label>
       {children}
@@ -401,14 +452,14 @@ function ActionButton({
 }) {
   const style =
     tone === "danger"
-      ? "border border-bad-fg/30 text-bad-fg hover:bg-bad-bg"
-      : "bg-brand text-white hover:bg-brand-hover";
+      ? "bg-red-50 text-red-800 hover:bg-red-100"
+      : "bg-[#15803D] text-white hover:bg-[#14532D]";
   return (
     <button
       type="button"
       disabled={disabled}
       onClick={onClick}
-      className={`rounded-control px-3 py-1.5 text-xs font-semibold disabled:opacity-60 ${style}`}
+      className={`rounded-control px-3 py-1.5 text-xs font-semibold transition-colors disabled:opacity-60 ${style}`}
     >
       {children}
     </button>

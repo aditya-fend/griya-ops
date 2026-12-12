@@ -1,5 +1,6 @@
 "use client";
 
+import { motion } from "motion/react";
 import { useCallback, useState } from "react";
 
 import { EmptyState, ErrorState, SkeletonRows } from "@/components/data-states";
@@ -8,6 +9,20 @@ import { api, ApiError } from "@/lib/api";
 import { formatIDR } from "@/lib/format";
 import type { Folio, FolioCharge } from "@/lib/types";
 import { useResource } from "@/lib/use-resource";
+
+const EASE = [0, 0, 0.2, 1] as const;
+
+const containerVariants = {
+  hidden: {},
+  show: {
+    transition: { duration: 0.5, ease: EASE, staggerChildren: 0.07 },
+  },
+};
+
+const itemVariants = {
+  hidden: { opacity: 0, y: 14 },
+  show: { opacity: 1, y: 0, transition: { duration: 0.5, ease: EASE } },
+};
 
 export default function PosPage() {
   const loadFolios = useCallback(() => api<Folio[]>("/folios"), []);
@@ -24,7 +39,6 @@ export default function PosPage() {
   const [actionError, setActionError] = useState<string | null>(null);
 
   const rows = folios.data ?? [];
-
 
   async function loadCharges(folioId: string) {
     setChargesLoading(true);
@@ -110,46 +124,69 @@ export default function PosPage() {
   const voidedCharges = charges.filter((c) => c.voided_at !== null);
 
   return (
-    <section className="space-y-4">
-      <header>
-        <h1 className="text-2xl font-bold text-ink">POS — Tagihan Tambahan</h1>
-        <p className="mt-1 text-sm text-muted">
+    <motion.section variants={containerVariants} initial="hidden" animate="show" className="space-y-5">
+      {/* Header */}
+      <motion.header
+        variants={itemVariants}
+        className="rounded-card bg-white p-4 shadow-sm"
+      >
+        <h1 className="text-2xl font-bold text-[#0F172A]">POS — Tagihan Tambahan</h1>
+        <p className="mt-0.5 text-sm text-[#475569]">
           Tambah tagihan F&B, laundry ke folio tamu yang check-in.
         </p>
-      </header>
+      </motion.header>
 
+      {/* Action error */}
       {actionError ? (
-        <p role="alert" className="rounded-control bg-bad-bg px-3 py-2 text-sm text-bad-fg">
-          {actionError}
-        </p>
+        <motion.div variants={itemVariants} role="alert" className="rounded-card bg-red-50 px-4 py-3">
+          <p className="text-sm font-medium text-red-800">{actionError}</p>
+        </motion.div>
       ) : null}
 
-      {folios.loading ? <SkeletonRows rows={4} columns={3} /> : null}
+      {/* Loading */}
+      {folios.loading ? (
+        <motion.div variants={itemVariants} aria-hidden="true">
+          <SkeletonRows rows={4} columns={3} />
+        </motion.div>
+      ) : null}
 
+      {/* Error */}
       {!folios.loading && folios.error ? (
-        <ErrorState message={folios.error} onRetry={folios.reload} />
+        <motion.div variants={itemVariants}>
+          <ErrorState message={folios.error} onRetry={folios.reload} />
+        </motion.div>
       ) : null}
 
+      {/* Empty */}
       {!folios.loading && !folios.error && rows.length === 0 ? (
-        <EmptyState
-          title="Belum ada folio"
-          description="Folio muncul otomatis saat tamu check-in."
-        />
+        <motion.div variants={itemVariants}>
+          <EmptyState
+            title="Belum ada folio"
+            description="Folio muncul otomatis saat tamu check-in."
+          />
+        </motion.div>
       ) : null}
 
+      {/* Folio cards */}
       {!folios.loading && !folios.error && rows.length > 0 ? (
-        <div className="space-y-2">
-          {rows.map((folio) => (
-            <div key={folio.id} className="rounded-card border border-line bg-surface">
+        <motion.div variants={itemVariants} className="space-y-2">
+          {rows.map((folio, i) => (
+            <motion.div
+              key={folio.id}
+              initial={{ opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.3, ease: EASE, delay: 0.08 + i * 0.04 }}
+              className="rounded-card bg-white shadow-sm"
+            >
               <div className="flex flex-wrap items-center gap-3 px-4 py-3">
                 <div className="min-w-0 flex-1">
-                  <p className="font-semibold text-ink">
+                  <p className="font-semibold text-[#0F172A]">
                     {folio.guest_name}{" "}
-                    <span className="num text-sm font-normal text-muted">
+                    <span className="num text-sm font-normal text-[#475569]">
                       · Kamar {folio.room_number}
                     </span>
                   </p>
-                  <p className="num mt-0.5 text-sm text-muted">
+                  <p className="num mt-0.5 text-sm text-[#475569]">
                     Total {formatIDR(folio.total)}
                   </p>
                 </div>
@@ -158,35 +195,35 @@ export default function PosPage() {
                   type="button"
                   aria-expanded={openFolioId === folio.id}
                   onClick={() => openFolioCharges(folio)}
-                  className="rounded-control border border-line px-3 py-1.5 text-xs font-semibold text-ink hover:bg-canvas"
+                  className="rounded-control bg-[#F8FAFC] px-3 py-1.5 text-xs font-semibold text-[#334155] transition-colors hover:bg-[#F1F5F9]"
                 >
                   {openFolioId === folio.id ? "Tutup" : "Tagihan"}
                 </button>
               </div>
 
               {openFolioId === folio.id && (
-                <div className="border-t border-line p-4">
+                <div className="border-t border-[#F1F5F9] p-4">
                   {formOpen ? (
                     <form
                       onSubmit={addCharge}
-                      className="grid gap-4 rounded-control border border-line bg-canvas p-4 sm:grid-cols-3"
+                      className="grid gap-4 rounded-control bg-[#F8FAFC] p-4 sm:grid-cols-3"
                     >
                       <div>
-                        <label htmlFor="category" className="block text-sm font-medium text-ink">
+                        <label htmlFor="category" className="block text-sm font-medium text-[#0F172A]">
                           Kategori
                         </label>
                         <select
                           id="category"
                           value={form.category}
                           onChange={(e) => setForm({ ...form, category: e.target.value })}
-                          className="mt-1 w-full rounded-control border border-line px-3 py-2 text-sm text-ink"
+                          className="mt-1 w-full rounded-control bg-white px-3 py-2 text-sm text-[#0F172A]"
                         >
                           <option value="fnb">F&B</option>
                           <option value="laundry">Laundry</option>
                         </select>
                       </div>
                       <div className="sm:col-span-2">
-                        <label htmlFor="description" className="block text-sm font-medium text-ink">
+                        <label htmlFor="description" className="block text-sm font-medium text-[#0F172A]">
                           Deskripsi
                         </label>
                         <input
@@ -195,11 +232,11 @@ export default function PosPage() {
                           maxLength={200}
                           value={form.description}
                           onChange={(e) => setForm({ ...form, description: e.target.value })}
-                          className="mt-1 w-full rounded-control border border-line px-3 py-2 text-sm text-ink"
+                          className="mt-1 w-full rounded-control bg-white px-3 py-2 text-sm text-[#0F172A]"
                         />
                       </div>
                       <div>
-                        <label htmlFor="amount" className="block text-sm font-medium text-ink">
+                        <label htmlFor="amount" className="block text-sm font-medium text-[#0F172A]">
                           Jumlah (IDR)
                         </label>
                         <input
@@ -210,21 +247,21 @@ export default function PosPage() {
                           required
                           value={form.amount}
                           onChange={(e) => setForm({ ...form, amount: e.target.value })}
-                          className="mt-1 w-full rounded-control border border-line px-3 py-2 text-sm text-ink num"
+                          className="mt-1 num w-full rounded-control bg-white px-3 py-2 text-sm text-[#0F172A]"
                         />
                       </div>
                       <div className="flex items-end gap-2 sm:col-span-3">
                         <button
                           type="submit"
                           disabled={pending}
-                          className="rounded-control bg-brand px-4 py-2 text-sm font-semibold text-white hover:bg-brand-hover disabled:opacity-60"
+                          className="rounded-control bg-[#15803D] px-4 py-2 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-[#14532D] disabled:opacity-60"
                         >
                           {pending ? "Menyimpan…" : "Tambah tagihan"}
                         </button>
                         <button
                           type="button"
                           onClick={() => setFormOpen(false)}
-                          className="rounded-control border border-line px-4 py-2 text-sm font-medium text-ink hover:bg-canvas"
+                          className="rounded-control bg-white px-4 py-2 text-sm font-medium text-[#334155] transition-colors hover:bg-[#F1F5F9]"
                         >
                           Batal
                         </button>
@@ -234,42 +271,42 @@ export default function PosPage() {
                     <button
                       type="button"
                       onClick={openNewCharge}
-                      className="rounded-control bg-brand px-4 py-2 text-sm font-semibold text-white hover:bg-brand-hover"
+                      className="rounded-control bg-[#15803D] px-4 py-2 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-[#14532D]"
                     >
                       + Tagihan baru
                     </button>
                   )}
 
                   {chargesLoading ? (
-                    <p className="mt-4 text-sm text-muted">Memuat tagihan…</p>
+                    <p className="mt-4 text-sm text-[#475569]">Memuat tagihan…</p>
                   ) : chargesError ? (
-                    <p role="alert" className="mt-4 text-sm text-bad-fg">{chargesError}</p>
+                    <p role="alert" className="mt-4 text-sm text-red-800">{chargesError}</p>
                   ) : activeCharges.length === 0 && voidedCharges.length === 0 ? (
-                    <p className="mt-4 text-sm text-muted">Belum ada tagihan pada folio ini.</p>
+                    <p className="mt-4 text-sm text-[#475569]">Belum ada tagihan pada folio ini.</p>
                   ) : (
                     <>
                       {activeCharges.length > 0 && (
                         <div className="mt-4">
-                          <p className="mb-2 text-sm font-medium text-ink">Tagihan aktif</p>
+                          <p className="mb-2 text-sm font-medium text-[#0F172A]">Tagihan aktif</p>
                           <ul className="space-y-1">
                             {activeCharges.map((charge) => (
                               <li
                                 key={charge.id}
-                                className="flex items-center justify-between gap-3 rounded-control border border-line bg-surface px-3 py-2"
+                                className="flex items-center justify-between gap-3 rounded-control bg-[#F8FAFC] px-3 py-2"
                               >
                                 <div>
-                                  <p className="text-sm text-ink">{charge.description}</p>
-                                  <p className="num text-xs text-muted uppercase">
+                                  <p className="text-sm text-[#0F172A]">{charge.description}</p>
+                                  <p className="num text-xs uppercase text-[#475569]">
                                     {charge.category}
                                   </p>
                                 </div>
                                 <div className="flex items-center gap-2">
-                                  <span className="num text-ink">{formatIDR(charge.amount)}</span>
+                                  <span className="num text-[#0F172A]">{formatIDR(charge.amount)}</span>
                                   <button
                                     type="button"
                                     disabled={busyId === charge.id}
                                     onClick={() => voidCharge(charge)}
-                                    className="rounded px-2 py-1 text-xs font-medium text-bad-fg hover:bg-bad-bg disabled:opacity-60"
+                                    className="rounded px-2 py-1 text-xs font-medium text-red-800 transition-colors hover:bg-red-50 disabled:opacity-60"
                                   >
                                     Void
                                   </button>
@@ -282,10 +319,10 @@ export default function PosPage() {
 
                       {voidedCharges.length > 0 && (
                         <details className="mt-4">
-                          <summary className="text-sm text-muted cursor-pointer">
+                          <summary className="cursor-pointer text-sm text-[#475569]">
                             Tagihan di-void ({voidedCharges.length})
                           </summary>
-                          <ul className="mt-2 space-y-1 text-sm text-muted">
+                          <ul className="mt-2 space-y-1 text-sm text-[#475569]">
                             {voidedCharges.map((charge) => (
                               <li key={charge.id} className="flex justify-between gap-3 line-through">
                                 <span>{charge.description} ({charge.category})</span>
@@ -299,10 +336,10 @@ export default function PosPage() {
                   )}
                 </div>
               )}
-            </div>
+            </motion.div>
           ))}
-        </div>
+        </motion.div>
       ) : null}
-    </section>
+    </motion.section>
   );
 }

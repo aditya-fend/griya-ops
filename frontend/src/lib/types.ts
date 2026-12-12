@@ -5,6 +5,8 @@ export type User = {
   name: string;
   email: string;
   role: Role;
+  created_at: string;
+  deleted_at: string | null;
 };
 
 export type RoomStatus = "available" | "occupied" | "cleaning";

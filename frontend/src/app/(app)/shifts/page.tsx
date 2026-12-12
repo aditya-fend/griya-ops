@@ -1,5 +1,6 @@
 "use client";
 
+import { motion } from "motion/react";
 import { useCallback, useState } from "react";
 
 import { EmptyState, ErrorState } from "@/components/data-states";
@@ -15,6 +16,20 @@ type Shift = {
   clock_in: string | null;
   clock_out: string | null;
   notes: string | null;
+};
+
+const EASE = [0, 0, 0.2, 1] as const;
+
+const containerVariants = {
+  hidden: {},
+  show: {
+    transition: { duration: 0.5, ease: EASE, staggerChildren: 0.07 },
+  },
+};
+
+const itemVariants = {
+  hidden: { opacity: 0, y: 14 },
+  show: { opacity: 1, y: 0, transition: { duration: 0.5, ease: EASE } },
 };
 
 export default function ShiftsPage() {
@@ -69,11 +84,15 @@ export default function ShiftsPage() {
   }
 
   return (
-    <section className="space-y-4">
-      <header className="flex flex-wrap items-end justify-between gap-3">
+    <motion.section variants={containerVariants} initial="hidden" animate="show" className="space-y-5">
+      {/* Header */}
+      <motion.header
+        variants={itemVariants}
+        className="flex flex-wrap items-end justify-between gap-3 rounded-card bg-white p-4 shadow-sm"
+      >
         <div>
-          <h1 className="text-2xl font-bold text-ink">Shift Staf</h1>
-          <p className="mt-1 text-sm text-muted">Clock-in, clock-out, dan riwayat shift.</p>
+          <h1 className="text-2xl font-bold text-[#0F172A]">Shift Staf</h1>
+          <p className="mt-0.5 text-sm text-[#475569]">Clock-in, clock-out, dan riwayat shift.</p>
         </div>
         {isManagerOrAdmin && (
           <button
@@ -82,25 +101,28 @@ export default function ShiftsPage() {
               setShowAll(!showAll);
               if (!showAll) loadAllShifts();
             }}
-            className="rounded-control border border-line bg-surface px-3 py-1.5 text-sm font-medium text-ink hover:bg-canvas"
+            className="rounded-control bg-[#F8FAFC] px-3 py-1.5 text-sm font-medium text-[#334155] transition-colors hover:bg-[#F1F5F9]"
           >
             {showAll ? "Sembunyikan semua staf" : "Lihat semua staf"}
           </button>
         )}
-      </header>
+      </motion.header>
 
+      {/* Action error */}
       {actionError ? (
-        <p role="alert" className="rounded-control bg-bad-bg px-3 py-2 text-sm text-bad-fg">
-          {actionError}
-        </p>
+        <motion.div variants={itemVariants} role="alert" className="rounded-card bg-red-50 px-4 py-3">
+          <p className="text-sm font-medium text-red-800">{actionError}</p>
+        </motion.div>
       ) : null}
 
       {/* Clock card */}
-      <div className="rounded-card border border-line bg-surface p-4">
+      <motion.div variants={itemVariants} className="rounded-card bg-white p-5 shadow-sm">
         <div className="flex flex-wrap items-center gap-4">
           <div>
-            <p className="text-sm font-medium text-ink">Hari ini ({formatDate(today + "T00:00:00+07:00")})</p>
-            <p className="num text-2xl font-bold text-ink">
+            <p className="text-sm font-medium text-[#0F172A]">
+              Hari ini ({formatDate(today + "T00:00:00+07:00")})
+            </p>
+            <p className="num mt-0.5 text-xl font-bold text-[#0F172A]">
               {todayShift?.clock_in
                 ? todayShift.clock_out
                   ? `Selesai · ${formatDateTime(todayShift.clock_in)} – ${formatDateTime(todayShift.clock_out!)}`
@@ -108,21 +130,21 @@ export default function ShiftsPage() {
                 : "Belum clock-in"}
             </p>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <input
               type="text"
               placeholder="Catatan (opsional)"
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               maxLength={500}
-              className="rounded-control border border-line px-3 py-2 text-sm text-ink w-64"
+              className="w-64 rounded-control bg-[#F8FAFC] px-3 py-2 text-sm text-[#0F172A] transition-colors placeholder:text-[#94A3B8] focus:outline-none focus:ring-2 focus:ring-[#15803D]/30"
             />
             {!todayShift ? (
               <button
                 type="button"
                 disabled={clocking !== null}
                 onClick={() => clock("in")}
-                className="rounded-control bg-brand px-4 py-2 text-sm font-semibold text-white hover:bg-brand-hover disabled:opacity-60"
+                className="rounded-control bg-[#15803D] px-4 py-2 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-[#14532D] disabled:opacity-60"
               >
                 {clocking === "in" ? "Memproses…" : "Clock-in"}
               </button>
@@ -131,36 +153,46 @@ export default function ShiftsPage() {
                 type="button"
                 disabled={clocking !== null}
                 onClick={() => clock("out")}
-                className="rounded-control bg-warn-bg text-warn-fg px-4 py-2 text-sm font-semibold hover:bg-warn-bg/80 disabled:opacity-60"
+                className="rounded-control bg-[#F59E0B] px-4 py-2 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-[#D97706] disabled:opacity-60"
               >
                 {clocking === "out" ? "Memproses…" : "Clock-out"}
               </button>
             ) : (
-              <span className="text-sm text-ok-fg font-medium">Shift selesai</span>
+              <span className="text-sm font-medium text-[#166534]">Shift selesai</span>
             )}
           </div>
         </div>
-      </div>
+      </motion.div>
 
       {/* My shifts history */}
-      <div>
-        <h2 className="mb-2 text-lg font-semibold text-ink">Riwayat shift saya</h2>
+      <motion.div variants={itemVariants}>
+        <h2 className="mb-2 text-lg font-semibold text-[#0F172A]">Riwayat shift saya</h2>
         {myShifts.loading ? (
-          <p className="text-sm text-muted">Memuat…</p>
+          <div className="space-y-2.5">
+            {Array.from({ length: 3 }).map((_, i) => (
+              <div key={i} className="h-14 animate-pulse rounded-card bg-white shadow-sm" />
+            ))}
+          </div>
         ) : myShifts.error ? (
           <ErrorState message={myShifts.error} onRetry={() => myShifts.reload()} />
         ) : myShifts.data && myShifts.data.length === 0 ? (
           <EmptyState title="Belum ada shift" description="Clock-in untuk memulai shift pertama." />
         ) : (
           <ul className="space-y-2">
-            {myShifts.data?.map((shift) => (
-              <li key={shift.id} className="rounded-card border border-line bg-surface p-4">
+            {myShifts.data?.map((shift, i) => (
+              <motion.li
+                key={shift.id}
+                initial={{ opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.3, ease: EASE, delay: 0.08 + i * 0.035 }}
+                className="rounded-card bg-white p-4 shadow-sm"
+              >
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
-                    <p className="font-medium text-ink">
+                    <p className="font-medium text-[#0F172A]">
                       {formatDate(shift.shift_date + "T00:00:00+07:00")}
                     </p>
-                    <p className="num text-sm text-muted">
+                    <p className="num text-sm text-[#475569]">
                       {shift.clock_in
                         ? shift.clock_out
                           ? `${formatDateTime(shift.clock_in)} – ${formatDateTime(shift.clock_out)}`
@@ -168,58 +200,80 @@ export default function ShiftsPage() {
                         : "Belum clock-in"}
                     </p>
                   </div>
-                  {shift.notes && <p className="text-sm text-muted whitespace-pre-line">{shift.notes}</p>}
+                  {shift.notes && <p className="whitespace-pre-line text-sm text-[#475569]">{shift.notes}</p>}
                 </div>
-              </li>
+              </motion.li>
             ))}
           </ul>
         )}
-      </div>
+      </motion.div>
 
       {/* All shifts (manager/admin) */}
       {isManagerOrAdmin && showAll && (
-        <div className="mt-8">
-          <h2 className="mb-2 text-lg font-semibold text-ink">Semua shift staf</h2>
+        <motion.div variants={itemVariants}>
+          <h2 className="mb-2 text-lg font-semibold text-[#0F172A]">Semua shift staf</h2>
           {allLoading ? (
-            <p className="text-sm text-muted">Memuat…</p>
+            <div className="space-y-2.5">
+              {Array.from({ length: 3 }).map((_, i) => (
+                <div key={i} className="h-14 animate-pulse rounded-card bg-white shadow-sm" />
+              ))}
+            </div>
           ) : allError ? (
             <ErrorState message={allError} onRetry={loadAllShifts} />
           ) : allShifts.length === 0 ? (
             <EmptyState title="Belum ada shift" description="Tidak ada data shift." />
           ) : (
-            <div className="overflow-x-auto rounded-card border border-line bg-surface">
+            <div className="overflow-x-auto rounded-card bg-white shadow-sm">
               <table className="w-full min-w-[720px] text-left text-sm">
-                <thead className="border-b border-line text-xs uppercase tracking-wide text-muted">
-                  <tr>
-                    <th scope="col" className="px-4 py-3 font-medium">Staf</th>
-                    <th scope="col" className="px-4 py-3 font-medium">Tanggal</th>
-                    <th scope="col" className="px-4 py-3 font-medium">Clock-in</th>
-                    <th scope="col" className="px-4 py-3 font-medium">Clock-out</th>
-                    <th scope="col" className="px-4 py-3 font-medium">Catatan</th>
+                <thead>
+                  <tr className="border-b border-[#E2E8F0] bg-[#F8FAFC]">
+                    <th scope="col" className="px-4 py-3 text-xs font-semibold uppercase tracking-wide text-[#334155]">
+                      Staf
+                    </th>
+                    <th scope="col" className="px-4 py-3 text-xs font-semibold uppercase tracking-wide text-[#334155]">
+                      Tanggal
+                    </th>
+                    <th scope="col" className="px-4 py-3 text-xs font-semibold uppercase tracking-wide text-[#334155]">
+                      Clock-in
+                    </th>
+                    <th scope="col" className="px-4 py-3 text-xs font-semibold uppercase tracking-wide text-[#334155]">
+                      Clock-out
+                    </th>
+                    <th scope="col" className="px-4 py-3 text-xs font-semibold uppercase tracking-wide text-[#334155]">
+                      Catatan
+                    </th>
                   </tr>
                 </thead>
                 <tbody>
-                  {allShifts.map((shift) => (
-                    <tr key={shift.id} className="border-b border-line last:border-0">
-                      <td className="px-4 py-3 font-medium text-ink">{shift.user_id.slice(0, 8)}…</td>
-                      <td className="num px-4 py-3 text-muted">
+                  {allShifts.map((shift, i) => (
+                    <motion.tr
+                      key={shift.id}
+                      initial={{ opacity: 0, y: 6 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{ duration: 0.3, ease: EASE, delay: 0.08 + i * 0.035 }}
+                      className="border-b border-[#F1F5F9] last:border-0"
+                    >
+                      <td className="px-4 py-3 font-medium text-[#0F172A]">
+                        {shift.user_id.slice(0, 8)}…
+                      </td>
+                      <td className="num px-4 py-3 text-[#475569]">
                         {formatDate(shift.shift_date + "T00:00:00+07:00")}
                       </td>
-                      <td className="num px-4 py-3 text-muted">
+                      <td className="num px-4 py-3 text-[#475569]">
                         {shift.clock_in ? formatDateTime(shift.clock_in) : "—"}
                       </td>
-                      <td className="num px-4 py-3 text-muted">
+                      <td className="num px-4 py-3 text-[#475569]">
                         {shift.clock_out ? formatDateTime(shift.clock_out) : "—"}
                       </td>
-                      <td className="px-4 py-3 text-muted">{shift.notes ?? "—"}</td>
-                    </tr>
+                      <td className="px-4 py-3 text-[#475569]">{shift.notes ?? "—"}</td>
+                    </motion.tr>
                   ))}
                 </tbody>
               </table>
             </div>
           )}
-        </div>
+        </motion.div>
       )}
-    </section>
+    </motion.section>
   );
 }

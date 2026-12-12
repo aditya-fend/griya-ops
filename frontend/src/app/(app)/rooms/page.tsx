@@ -1,9 +1,8 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { motion } from "motion/react";
+import { useCallback, useMemo, useState } from "react";
 
-import { EmptyState, ErrorState, SkeletonRows } from "@/components/data-states";
-import { StatusBadge } from "@/components/status-badge";
 import { api, ApiError } from "@/lib/api";
 import { formatIDR } from "@/lib/format";
 import type { Room, RoomStatus } from "@/lib/types";
@@ -16,6 +15,29 @@ const FILTERS: { value: "all" | RoomStatus; label: string }[] = [
   { value: "cleaning", label: "Perlu dibersihkan" },
 ];
 
+const EASE = [0, 0, 0.2, 1] as const;
+
+const containerVariants = {
+  hidden: {},
+  show: {
+    transition: { duration: 0.5, ease: EASE, staggerChildren: 0.07 },
+  },
+};
+
+const itemVariants = {
+  hidden: { opacity: 0, y: 14 },
+  show: { opacity: 1, y: 0, transition: { duration: 0.5, ease: EASE } },
+};
+
+const ROOM_TONE: Record<
+  RoomStatus,
+  { label: string; bg: string; fg: string; dot: string }
+> = {
+  available: { label: "Tersedia", bg: "#DCFCE7", fg: "#166534", dot: "#15803D" },
+  occupied: { label: "Terisi", bg: "#E2E8F0", fg: "#1E293B", dot: "#475569" },
+  cleaning: { label: "Perlu dibersihkan", bg: "#F1F5F9", fg: "#0F172A", dot: "#64748B" },
+};
+
 export default function RoomsPage() {
   const loadRooms = useCallback(() => api<Room[]>("/rooms"), []);
   const { data, error, loading, reload } = useResource<Room[]>(loadRooms);
@@ -24,7 +46,29 @@ export default function RoomsPage() {
   const [actionError, setActionError] = useState<string | null>(null);
 
   const rooms = data ?? [];
-  const visible = filter === "all" ? rooms : rooms.filter((room) => room.status === filter);
+  const visible = useMemo(
+    () => (filter === "all" ? rooms : rooms.filter((room) => room.status === filter)),
+    [filter, rooms],
+  );
+
+  const counts = useMemo(() => {
+    const base = { available: 0, occupied: 0, cleaning: 0 };
+    for (const room of rooms) base[room.status] += 1;
+    return base;
+  }, [rooms]);
+
+  const stats = useMemo(() => {
+    const total = rooms.length;
+    const occupied = counts.occupied;
+    const cleaning = counts.cleaning;
+    const available = counts.available;
+    const occupancy = total ? Math.round((occupied / total) * 100) : 0;
+    const rates = rooms.map((room) => Number(room.rate_per_night));
+    const minRate = rates.length ? Math.min(...rates) : 0;
+    const maxRate = rates.length ? Math.max(...rates) : 0;
+    const avgRate = rates.length ? Math.round(rates.reduce((a, b) => a + b, 0) / rates.length) : 0;
+    return { total, occupied, cleaning, available, occupancy, minRate, maxRate, avgRate };
+  }, [rooms, counts]);
 
   async function changeStatus(room: Room, status: RoomStatus) {
     setBusyId(room.id);
@@ -45,7 +89,7 @@ export default function RoomsPage() {
 
   function statusControl(room: Room) {
     if (room.status === "occupied") {
-      return <span className="text-xs text-muted">Check-out tamu dahulu</span>;
+      return <span className="text-xs font-medium text-[#64748B]">Check-out tamu dahulu</span>;
     }
     return (
       <select
@@ -53,7 +97,7 @@ export default function RoomsPage() {
         value={room.status}
         disabled={busyId === room.id}
         onChange={(event) => changeStatus(room, event.target.value as RoomStatus)}
-        className="rounded-control border border-line bg-surface px-2 py-1.5 text-sm text-ink disabled:opacity-60"
+        className="cursor-pointer rounded-control bg-[#F8FAFC] px-2.5 py-1.5 text-sm font-medium text-[#14532D] transition-colors hover:bg-[#DCFCE7] disabled:cursor-not-allowed disabled:opacity-50"
       >
         <option value="available">Tersedia</option>
         <option value="cleaning">Perlu dibersihkan</option>
@@ -61,125 +105,234 @@ export default function RoomsPage() {
     );
   }
 
+  const statusCard: { key: RoomStatus; label: string; value: number; tone: string }[] = [
+    { key: "available", label: "Tersedia", value: counts.available, tone: "#15803D" },
+    { key: "occupied", label: "Terisi", value: counts.occupied, tone: "#475569" },
+    { key: "cleaning", label: "Perlu dibersihkan", value: counts.cleaning, tone: "#64748B" },
+  ];
+
   return (
-    <section className="space-y-4">
-      <header className="flex flex-wrap items-end justify-between gap-3">
+    <motion.section
+      variants={containerVariants}
+      initial="hidden"
+      animate="show"
+      className="space-y-5"
+    >
+      {/* Header — title + filter tabs + reload, baris seperti tab bar pada gambar. */}
+      <motion.header
+        variants={itemVariants}
+        className="flex flex-col gap-3 rounded-card bg-white p-4 shadow-sm sm:flex-row sm:items-center sm:justify-between"
+      >
         <div>
-          <h1 className="text-2xl font-bold text-ink">Kamar</h1>
-          <p className="mt-1 text-sm text-muted">
-            Pantau status operasional dan tarif kamar.
-          </p>
+          <h1 className="text-2xl font-bold text-[#0F172A]">Kamar</h1>
+          <p className="mt-0.5 text-sm text-[#475569]">Pantau status operasional dan tarif kamar.</p>
         </div>
-        <button
-          type="button"
-          onClick={reload}
-          className="rounded-control border border-line bg-surface px-3 py-1.5 text-sm font-medium text-ink hover:bg-canvas"
-        >
-          Muat ulang
-        </button>
-      </header>
+        <div className="flex flex-wrap items-center gap-2">
+          {FILTERS.map((item) => {
+            const active = filter === item.value;
+            return (
+              <button
+                key={item.value}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => setFilter(item.value)}
+                className={`rounded-full px-3.5 py-1.5 text-sm font-medium transition-colors ${
+                  active
+                    ? "bg-[#15803D] text-white"
+                    : "bg-[#F8FAFC] text-[#334155] hover:bg-[#DCFCE7] hover:text-[#14532D]"
+                }`}
+              >
+                {item.label}
+              </button>
+            );
+          })}
+          <button
+            type="button"
+            onClick={reload}
+            className="rounded-control bg-[#15803D] px-4 py-1.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-[#14532D]"
+          >
+            Muat ulang
+          </button>
+        </div>
+      </motion.header>
 
-      <div role="tablist" aria-label="Filter status kamar" className="flex flex-wrap gap-1">
-        {FILTERS.map((item) => {
-          const count =
-            item.value === "all"
-              ? rooms.length
-              : rooms.filter((room) => room.status === item.value).length;
-          const active = filter === item.value;
-          return (
-            <button
-              key={item.value}
-              role="tab"
-              type="button"
-              aria-selected={active}
-              onClick={() => setFilter(item.value)}
-              className={`rounded-control px-3 py-1.5 text-sm font-medium ${
-                active ? "bg-brand text-white" : "bg-surface text-muted hover:text-ink"
-              }`}
-            >
-              {item.label} <span className="num text-xs opacity-80">({count})</span>
-            </button>
-          );
-        })}
-      </div>
-
+      {/* Action error */}
       {actionError ? (
-        <p role="alert" className="rounded-control bg-bad-bg px-3 py-2 text-sm text-bad-fg">
-          {actionError}
-        </p>
+        <motion.div variants={itemVariants} role="alert" className="rounded-card bg-red-50 px-4 py-3">
+          <p className="text-sm font-medium text-red-800">{actionError}</p>
+        </motion.div>
       ) : null}
 
-      {loading ? <SkeletonRows rows={5} columns={5} /> : null}
-
-      {!loading && error ? <ErrorState message={error} onRetry={reload} /> : null}
-
-      {!loading && !error && rooms.length === 0 ? (
-        <EmptyState
-          title="Belum ada kamar"
-          description="Tambahkan kamar lewat API atau seed data agar daftar ini terisi."
-        />
-      ) : null}
-
-      {!loading && !error && rooms.length > 0 && visible.length === 0 ? (
-        <EmptyState
-          title="Tidak ada kamar dengan status ini"
-          description="Pilih filter lain untuk melihat kamar lainnya."
-        />
-      ) : null}
-
-      {!loading && !error && visible.length > 0 ? (
-        <>
-          {/* Mobile: daftar kartu agar tidak perlu scroll horizontal. */}
-          <ul className="space-y-2 sm:hidden">
-            {visible.map((room) => (
-              <li key={room.id} className="rounded-card border border-line bg-surface p-4">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="num text-base font-semibold text-ink">
-                    {room.room_number}
-                  </span>
-                  <StatusBadge kind="room" status={room.status} />
-                </div>
-                <p className="mt-1 text-sm text-muted">
-                  {room.type} ·{" "}
-                  <span className="num text-ink">{formatIDR(room.rate_per_night)}</span>
-                </p>
-                <div className="mt-3">{statusControl(room)}</div>
-              </li>
+      {/* Loading skeleton */}
+      {loading ? (
+        <motion.div variants={itemVariants} aria-hidden="true" className="grid gap-4 lg:grid-cols-[320px_1fr]">
+          <div className="space-y-4">
+            <div className="h-32 animate-pulse rounded-card bg-white shadow-sm" />
+            <div className="h-40 animate-pulse rounded-card bg-white shadow-sm" />
+          </div>
+          <div className="space-y-2.5">
+            {Array.from({ length: 5 }).map((_, i) => (
+              <div key={i} className="flex animate-pulse items-center gap-4 rounded-card bg-white px-5 py-4 shadow-sm">
+                <div className="h-3.5 w-14 rounded bg-[#E2E8F0]" />
+                <div className="h-3.5 flex-1 rounded bg-[#F1F5F9]" />
+                <div className="h-3.5 w-20 rounded bg-[#E2E8F0]" />
+              </div>
             ))}
-          </ul>
+          </div>
+        </motion.div>
+      ) : null}
 
-          <div className="hidden overflow-x-auto rounded-card border border-line bg-surface sm:block">
-            <table className="w-full min-w-[600px] text-left text-sm">
-              <thead className="border-b border-line text-xs uppercase tracking-wide text-muted">
-                <tr>
-                  <th scope="col" className="px-4 py-3 font-medium">Kamar</th>
-                  <th scope="col" className="px-4 py-3 font-medium">Tipe</th>
-                  <th scope="col" className="px-4 py-3 font-medium">Tarif / malam</th>
-                  <th scope="col" className="px-4 py-3 font-medium">Status</th>
-                  <th scope="col" className="px-4 py-3 font-medium">Ubah status</th>
+      {/* Error state */}
+      {!loading && error ? (
+        <motion.div variants={itemVariants} role="alert" className="rounded-card bg-red-50 px-6 py-10 text-center">
+          <p className="text-sm font-medium text-red-800">{error}</p>
+          <button
+            type="button"
+            onClick={reload}
+            className="mt-4 rounded-control bg-[#15803D] px-4 py-2 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-[#14532D]"
+          >
+            Coba lagi
+          </button>
+        </motion.div>
+      ) : null}
+
+      {/* Empty — no rooms */}
+      {!loading && !error && rooms.length === 0 ? (
+        <motion.div variants={itemVariants} className="rounded-card bg-white px-6 py-14 text-center shadow-sm">
+          <p className="text-base font-semibold text-[#0F172A]">Belum ada kamar</p>
+          <p className="mx-auto mt-1.5 max-w-md text-sm text-[#475569]">
+            Tambahkan kamar lewat API atau seed data agar daftar ini terisi.
+          </p>
+        </motion.div>
+      ) : null}
+
+      {/* Empty — filter mismatch */}
+      {!loading && !error && rooms.length > 0 && visible.length === 0 ? (
+        <motion.div variants={itemVariants} className="rounded-card bg-white px-6 py-14 text-center shadow-sm">
+          <p className="text-base font-semibold text-[#0F172A]">Tidak ada kamar dengan status ini</p>
+          <p className="mx-auto mt-1.5 max-w-md text-sm text-[#475569]">
+            Pilih filter lain untuk melihat kamar lainnya.
+          </p>
+        </motion.div>
+      ) : null}
+
+      {/* Bento — kiri ringkasan & statistik, kanan tabel. */}
+      {!loading && !error && visible.length > 0 ? (
+        <div className="grid gap-4 lg:grid-cols-[320px_1fr]">
+          {/* Left column */}
+          <div className="space-y-4">
+            {/* Status summary */}
+            <motion.div variants={itemVariants} className="rounded-card bg-white p-5 shadow-sm">
+              <h2 className="text-sm font-semibold text-[#334155]">Ringkasan status</h2>
+              <div className="mt-4 space-y-3">
+                {statusCard.map((item) => {
+                  const pct = stats.total ? Math.round((item.value / stats.total) * 100) : 0;
+                  return (
+                    <div key={item.key}>
+                      <div className="mb-1.5 flex items-center justify-between text-sm">
+                        <span className="flex items-center gap-2 font-medium text-[#0F172A]">
+                          <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: item.tone }} />
+                          {item.label}
+                        </span>
+                        <span className="num text-sm font-semibold text-[#334155]">{item.value}</span>
+                      </div>
+                      <div className="h-1.5 overflow-hidden rounded-full bg-[#F1F5F9]">
+                        <div
+                          className="h-full rounded-full transition-all duration-500"
+                          style={{ width: `${pct}%`, backgroundColor: item.tone }}
+                        />
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </motion.div>
+
+            {/* Occupancy + rates */}
+            <motion.div variants={itemVariants} className="rounded-card bg-[#0F291E] p-5 text-white shadow-sm">
+              <h2 className="text-sm font-semibold text-[#CBD5E1]">Okupansi & tarif</h2>
+              <div className="mt-4 flex items-end gap-2">
+                <span className="num text-4xl font-bold text-[#4ADE80]">{stats.occupancy}%</span>
+                <span className="pb-1.5 text-sm text-[#CBD5E1]">terisi</span>
+              </div>
+              <p className="mt-1 text-sm text-[#CBD5E1]">
+                {stats.occupied} dari {stats.total} kamar
+              </p>
+              <dl className="mt-5 grid grid-cols-2 gap-3">
+                <div className="rounded-control bg-white/10 p-3">
+                  <dt className="text-xs text-[#CBD5E1]">Tarif terendah</dt>
+                  <dd className="num mt-0.5 text-sm font-semibold text-white">
+                    {formatIDR(String(stats.minRate))}
+                  </dd>
+                </div>
+                <div className="rounded-control bg-white/10 p-3">
+                  <dt className="text-xs text-[#CBD5E1]">Tarif rata-rata</dt>
+                  <dd className="num mt-0.5 text-sm font-semibold text-[#4ADE80]">
+                    {formatIDR(String(stats.avgRate))}
+                  </dd>
+                </div>
+              </dl>
+            </motion.div>
+          </div>
+
+          {/* Right column — table */}
+          <motion.div variants={itemVariants} className="min-w-0 overflow-x-auto rounded-card bg-white shadow-sm">
+            <table className="w-full min-w-[560px] text-left text-sm">
+              <thead>
+                <tr className="border-b border-[#E2E8F0] bg-[#F8FAFC]">
+                  <th scope="col" className="px-5 py-3 text-xs font-semibold uppercase tracking-wide text-[#334155]">
+                    Kamar
+                  </th>
+                  <th scope="col" className="px-5 py-3 text-xs font-semibold uppercase tracking-wide text-[#334155]">
+                    Tipe
+                  </th>
+                  <th scope="col" className="px-5 py-3 text-right text-xs font-semibold uppercase tracking-wide text-[#334155]">
+                    Tarif / malam
+                  </th>
+                  <th scope="col" className="px-5 py-3 text-xs font-semibold uppercase tracking-wide text-[#334155]">
+                    Status
+                  </th>
+                  <th scope="col" className="px-5 py-3 text-xs font-semibold uppercase tracking-wide text-[#334155]">
+                    Ubah status
+                  </th>
                 </tr>
               </thead>
               <tbody>
-                {visible.map((room) => (
-                  <tr key={room.id} className="border-b border-line last:border-0">
-                    <td className="num px-4 py-3 font-semibold text-ink">
+                {visible.map((room, i) => (
+                  <motion.tr
+                    key={room.id}
+                    initial={{ opacity: 0, y: 6 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.3, ease: EASE, delay: 0.08 + i * 0.035 }}
+                    className="border-b border-[#F1F5F9] transition-colors last:border-0 hover:bg-[#F8FAFC]"
+                  >
+                    <td className="num px-5 py-3.5 font-semibold text-[#0F172A]">
                       {room.room_number}
                     </td>
-                    <td className="px-4 py-3 text-muted">{room.type}</td>
-                    <td className="num px-4 py-3 text-ink">
+                    <td className="px-5 py-3.5 text-[#475569]">{room.type}</td>
+                    <td className="num px-5 py-3.5 text-right font-medium text-[#14532D]">
                       {formatIDR(room.rate_per_night)}
                     </td>
-                    <td className="px-4 py-3">
-                      <StatusBadge kind="room" status={room.status} />
+                    <td className="px-5 py-3.5">
+                      <span
+                        className="inline-flex whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-semibold"
+                        style={{
+                          backgroundColor: ROOM_TONE[room.status].bg,
+                          color: ROOM_TONE[room.status].fg,
+                        }}
+                      >
+                        {ROOM_TONE[room.status].label}
+                      </span>
                     </td>
-                    <td className="px-4 py-3">{statusControl(room)}</td>
-                  </tr>
+                    <td className="px-5 py-3.5">{statusControl(room)}</td>
+                  </motion.tr>
                 ))}
               </tbody>
             </table>
-          </div>
-        </>
+          </motion.div>
+        </div>
       ) : null}
-    </section>
+    </motion.section>
   );
 }

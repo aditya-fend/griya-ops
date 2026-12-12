@@ -26,6 +26,7 @@
 
   --font-sans: var(--font-jakarta), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-jetbrains), ui-monospace, monospace;
+  --font-serif: var(--font-cormorant), Georgia, "Times New Roman", serif;
 
   --radius-card: 8px;
   --radius-control: 6px;
