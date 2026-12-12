@@ -1,4 +1,12 @@
-# Deploy — GriyaOps di VM Lokal (systemd + nginx)
+# Deploy — GriyaOps
+
+> **Pilih platform:**
+> - **Ubuntu/Debian (systemd + nginx):** lihat di bawah
+> - **NixOS:** lihat [`README-NIXOS.md`](README-NIXOS.md) + [`nixos.nix`](nixos.nix)
+
+---
+
+## Ubuntu/Debian (systemd + nginx)
 
 Berkas di folder ini adalah target deploy Fase 1–2 (API + PostgreSQL). UI Next.js
 menyusul; setelah siap, tambahkan unit `griya-web.service` dan arahkan `location /`
