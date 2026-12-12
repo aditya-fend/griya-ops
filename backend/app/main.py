@@ -25,8 +25,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def lifespan(_: FastAPI):
         # wait=False: aplikasi tetap start walau DB belum siap; /healthz melaporkan statusnya.
         pool.open(wait=False)
-        # Start MQTT worker (Phase 4)
-        mqtt_worker = start_mqtt_worker(settings)
+        # Start MQTT worker (Phase 4) - share the app's pool
+        mqtt_worker = start_mqtt_worker(settings, pool=pool)
         try:
             yield
         finally:

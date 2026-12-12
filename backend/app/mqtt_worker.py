@@ -36,9 +36,10 @@ REQUIRED_FIELDS = {"device_id", "room_number", "status"}
 
 
 class MQTTWorker:
-    def __init__(self, settings: Settings | None = None):
+    def __init__(self, settings: Settings | None = None, pool=None):
         self.settings = settings or get_settings()
-        self.pool = create_pool(self.settings.database_url)
+        self.pool = pool or create_pool(self.settings.database_url)
+        self._own_pool = pool is None
         self._client: mqtt.Client | None = None
         self._thread: threading.Thread | None = None
         self._stop_event = threading.Event()
@@ -75,7 +76,7 @@ class MQTTWorker:
     def _update_room_status(self, room_number: str, status: str, device_id: str | None):
         sql = """
             update rooms
-            set status = %s, updated_at = now()
+            set status = %s
             where room_number = %s
             returning id::text, room_number, status
         """
@@ -99,6 +100,9 @@ class MQTTWorker:
         if self._thread and self._thread.is_alive():
             logger.warning("MQTT worker already running")
             return
+
+        if self._own_pool:
+            self.pool.open(wait=True)
 
         self._client = mqtt.Client(
             mqtt.CallbackAPIVersion.VERSION2,
@@ -132,16 +136,18 @@ class MQTTWorker:
             self._client.disconnect()
         if self._thread:
             self._thread.join(timeout=5)
+        if self._own_pool:
+            self.pool.close()
         logger.info("MQTT worker stopped")
 
 
 _worker: MQTTWorker | None = None
 
 
-def start_mqtt_worker(settings: Settings | None = None) -> MQTTWorker:
+def start_mqtt_worker(settings: Settings | None = None, pool=None) -> MQTTWorker:
     global _worker
     if _worker is None:
-        _worker = MQTTWorker(settings)
+        _worker = MQTTWorker(settings, pool=pool)
         _worker.start()
     return _worker
 
