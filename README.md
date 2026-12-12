@@ -8,7 +8,7 @@ Sistem operasional hotel kecil (5 kamar) full-stack: **reservasi**, **folio tamu
 
 Walkthrough: login → kamar → reservasi → check-in → folio → POS → shift → laporan → user.
 
-<video src="assets/demo.mp4" controls preload="metadata" style="max-width:100%;border-radius:8px;" width="640"></video>
+[▶ Putar video demo (1 menit)](https://github.com/aditya-fend/griya-ops/blob/main/assets/demo.mp4)
 
 ### Screenshot
 
