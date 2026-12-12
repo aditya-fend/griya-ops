@@ -1,0 +1,39 @@
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI
+from fastapi.responses import JSONResponse
+
+from .config import Settings, get_settings
+from .db import create_pool
+
+
+def create_app(settings: Settings | None = None) -> FastAPI:
+    settings = settings or get_settings()
+    pool = create_pool(settings.database_url)
+
+    @asynccontextmanager
+    async def lifespan(_: FastAPI):
+        # wait=False: aplikasi tetap start walau DB belum siap; /healthz melaporkan statusnya.
+        pool.open(wait=False)
+        try:
+            yield
+        finally:
+            pool.close()
+
+    app = FastAPI(title="GriyaOps API", lifespan=lifespan)
+    app.state.settings = settings
+    app.state.pool = pool
+
+    @app.get("/healthz")
+    def healthz() -> JSONResponse:
+        try:
+            with pool.connection(timeout=2) as conn:
+                conn.execute("select 1")
+        except Exception:
+            return JSONResponse({"status": "error", "db": "unavailable"}, status_code=503)
+        return JSONResponse({"status": "ok", "db": "ok"})
+
+    return app
+
+
+app = create_app()
