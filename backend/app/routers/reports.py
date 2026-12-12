@@ -76,7 +76,7 @@ def night_audit(
         pool,
         action="report.night_audit",
         table_name="reports",
-        actor_id=request.state.user_id if hasattr(request.state, "user_id") else None,
+        actor_id=None,
         actor_label=request.client.host if request.client else "unknown",
         new_data={"target_date": target_date.isoformat(), "folio_count": len(folios)},
     )
