@@ -16,7 +16,7 @@ let
     # Copy repo to appDir (first deploy)
     if [ ! -d ${appDir}/backend ]; then
       mkdir -p ${appDir}
-      cp -r /home/ohmycipuy/Projects/griya-persada-semarang/* ${appDir}/
+      cp -r ${cfg.repoSrc}/* ${appDir}/
     fi
     # Fix ownership
     chown -R ${cfg.database.user}:${cfg.database.user} ${appDir}
@@ -62,6 +62,11 @@ in {
     sessionSecretFile = lib.mkOption {
       type = lib.types.path;
       description = "File containing session secret (32+ hex chars)";
+    };
+    repoSrc = lib.mkOption {
+      type = lib.types.str;
+      default = "/path/to/griya-ops";
+      description = "Local path to griya-ops repo source (copied to /opt/griya-ops on first deploy)";
     };
   };
 

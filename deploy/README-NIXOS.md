@@ -31,6 +31,7 @@ sudo chmod 640 /run/secrets/griya-ops/*
   services.griya-ops = {
     enable = true;
     domain = "griya.yourdomain.com";  # ganti dengan domain Anda
+    repoSrc = "/path/to/griya-ops";  # path lokal repo Anda
     database = {
       host = "localhost";
       port = 5432;
@@ -121,7 +122,7 @@ gunzip -c griyaops-2026-12-13.sql.gz | PGPASSWORD=$(cat /run/secrets/griya-ops/d
 
 | Item | Detail |
 |------|--------|
-| **Repo URL** | Ganti `<YOUR_REPO_URL>` di `nixos.nix` baris `ExecStartPre` |
+| **Repo URL** | Set `services.griya-ops.repoSrc` ke path lokal repo Anda di `configuration.nix` |
 | **Domain** | Set `services.griya-ops.domain` untuk HTTPS via Let's Encrypt |
 | **Secrets** | Jangan commit file di `/run/secrets/`, gunakan `sops-nix` atau `agenix` untuk production |
 | **MQTT** | `mosquitto` bind di port 1883 localhost only; untuk external, tambah `listener 8883` + TLS |

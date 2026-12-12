@@ -4,7 +4,7 @@ Sistem operasional hotel kecil (5 kamar) full-stack: **reservasi**, **folio tamu
 
 ## Demo
 
-### Video (2–3 menit)
+### Video (~1 menit)
 
 Walkthrough: login → kamar → reservasi → check-in → folio → POS → shift → laporan → user.
 
@@ -61,13 +61,17 @@ Test       pytest (104 tes) · bun lint · bun build
 | Halaman | Role minimal | Fungsi |
 |---|---|---|
 | `/login` | — | Auth sesi cookie + CSRF |
-| `/rooms` | staff | CRUD kamar, filter status, IoT device link |
-| `/reservations` | staff | CRUD reservasi, check-in/out, anti double-booking 409 |
-| `/folios` | manager | Folio detail, settle (service charge + PB1) |
+| `/rooms` | staff | List kamar, filter status, ubah status (available/cleaning), okupansi & tarif |
+| `/reservations` | staff | Buat reservasi (pending), check-in, check-out, hapus pending |
+| `/folios` | staff (lihat) / manager (settle) | Folio detail + tagihan, settle (service charge + PB1) |
 | `/pos` | staff | Tambah tagihan F&B / laundry, void (manager+) |
 | `/shifts` | staff | Clock-in/out, rekap shift (manager+) |
-| `/reports` | manager | Night audit: okupansi, folio, service charge, PB1 |
-| `/users` | admin | CRUD user, soft-delete, role management |
+| `/reports` | manager | Rekap folio settled + pajak (subtotal, service charge, PB1, total) |
+| `/users` | admin | Tambah user, soft-delete |
+
+> Catatan: CRUD penuh (`POST /rooms`, `PATCH /rooms/{id}`, `PATCH /reservations/{id}`,
+> `PATCH /users/{id}`, dsb.) tersedia di API — UI menampilkan subset yang paling
+> sering dipakai. Lihat `http://127.0.0.1:8000/docs` untuk semua endpoint.
 
 ## Cara Mencoba
 
@@ -81,7 +85,7 @@ sudo nixos-rebuild switch
 systemctl status griya-api griya-web
 ```
 
-### Opsi B — Docker Compose
+### Opsi B — Docker Compose (API + DB saja)
 
 ```bash
 git clone <repo-url> griya-ops && cd griya-ops
@@ -89,12 +93,15 @@ docker compose up --build -d
 curl -i http://127.0.0.1:8000/healthz
 ```
 
+> Frontend tidak termasuk di compose; jalankan manual setelah `bun install`:
+> `GRIYA_API_URL=http://127.0.0.1:8000 bun run build && next start`.
+
 ### Opsi C — Manual
 
 ```bash
 cd backend
 python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
-cp .env.example .env
+cp .env.example .env              # default port 55432 (dev), ubah ke 5432 untuk prod
 # muat db/schema.sql + db/seed.sql
 .venv/bin/uvicorn app.main:app --port 8000
 
@@ -127,7 +134,7 @@ cd frontend && bun run lint && bun run build
 backend/         FastAPI app, RBAC deps, MQTT worker, legacy/night_audit.py, tests/
 frontend/        Next.js App Router, 8 halaman UI, loading/empty/error states
 db/              schema.sql (7 tabel, EXCLUDE gist, CHECK invariant) + seed.sql
-deploy/          nixos.nix, nginx.conf, systemd units, README-NIXOS.md
+deploy/          nixos.nix, nginx.conf, griya-api.service, README.md, README-NIXOS.md
 scripts/         iot_simulator.py
 documentation/   idea, PRD, ERD, decisions, staff-guide, visual-identity, demo-accounts
 assets/          demo.mp4, login.png, rooms.png

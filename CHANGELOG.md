@@ -34,9 +34,20 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/) dan
 - **Infra:** `docker-compose.yml` (PostgreSQL 16 + API, schema/seed dimuat otomatis),
   `backend/Dockerfile`, `deploy/nginx.conf`, `deploy/griya-api.service`,
   `deploy/README.md`, dan `README.md` dengan panduan "Cara mencoba dalam 5 menit".
+- **Fase 3 — POS, Shift, Laporan:** `folio_charges` (F&B/laundry, void-not-delete),
+  `staff_shifts` (clock-in/out, rekap), `GET /reports/night-audit` (rekap folio
+  settled + pajak). UI halaman `/pos`, `/shifts`, `/reports`.
+- **Fase 4 — IoT:** `backend/app/mqtt_worker.py` (FastAPI lifespan, toleran broker
+  mati), `scripts/iot_simulator.py` (publish random room status via MQTT).
+- **Frontend produksi:** 8 halaman Next.js App Router (`/rooms`, `/reservations`,
+  `/folios`, `/pos`, `/shifts`, `/reports`, `/users`, `/login`), loading/empty/error
+  states, Motion animations, Gunungan 3D header, responsive mobile.
+- **Deploy NixOS:** `deploy/nixos.nix` (PostgreSQL, Mosquitto, nginx, 2 systemd
+  service), `deploy/README-NIXOS.md`. `nixos-rebuild switch` = deploy.
+- **Asset demo:** `assets/demo.mp4` (video walkthrough), `assets/login.png`,
+  `assets/rooms.png` (screenshot).
 
-### Belum tersedia (Fase 3–4)
-- UI web Next.js (scaffold tersedia, halaman fitur belum dibuat).
-- `folio_charges` (POS F&B/laundry) dan HR `staff_shifts`.
-- Night audit report (Service Charge + PB1) dan UI laporan.
-- MQTT worker + simulator IoT.
+### Belum tersedia
+- Backup otomatis (pg_dump cron/timer).
+- Monitoring (Prometheus/Grafana).
+- Secrets management (sops/agenix) — saat ini plain file di `/run/secrets/`.

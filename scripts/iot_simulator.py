@@ -27,7 +27,7 @@ except ImportError:
 
 
 IOT_STATUS = ["occupied", "vacant", "cleaning_needed"]
-ROOMS = ["101", "102", "103", "201", "202", "301"]  # From seed.sql
+ROOMS = ["101", "102", "201", "202", "301"]  # From seed.sql
 
 
 def build_payload(room_number: str, status: Literal["occupied", "vacant", "cleaning_needed"]) -> dict:

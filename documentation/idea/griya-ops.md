@@ -84,7 +84,9 @@ griya-ops/
 └── README.md
 ```
 
-> Catatan: saat ini `frontend/` sudah ada sebagai scaffold Next.js dan `documentation/` berisi seluruh dokumen di atas; `backend/`, `db/`, `scripts/`, `deploy/`, `CHANGELOG.md`, dan `README.md` menyusul pada fase implementasi.
+> Catatan: seluruh fase 1–4 sudah diimplementasi. `frontend/` berisi 8 halaman
+> produksi, `backend/` mencakup RBAC + MQTT worker, `scripts/iot_simulator.py`
+> tersedia, dan `deploy/nixos.nix` untuk deployment deklaratif NixOS.
 
 ---
 

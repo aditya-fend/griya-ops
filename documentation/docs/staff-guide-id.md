@@ -24,40 +24,42 @@ Panduan singkat penggunaan harian sistem **GriyaOps** untuk staf Front Office, H
 1. Buka menu **Kamar**.
 2. Ubah status kamar antara `available` dan `cleaning` setelah kamar selesai dibersihkan.
 
-### C. Menambah Tagihan Tamu (POS / Folio) *(Fase 3)*
-1. Buka detail reservasi tamu yang sedang `checked_in`.
-2. Klik **+ Tambah Tagihan** pada tab **Folio**.
-3. Pilih kategori (`room`, `fnb`, atau `laundry`), isi deskripsi dan nominal, lalu simpan.
+### C. Menambah Tagihan Tamu (POS / Folio)
+1. Buka menu **POS**.
+2. Pilih folio tamu yang sedang `checked_in`.
+3. Klik **+ Tambah Tagihan**, pilih kategori (`fnb` atau `laundry`), isi deskripsi dan nominal, lalu simpan.
 4. Service Charge dan PB1 (10%) dihitung otomatis oleh sistem pada ringkasan Folio.
 
-### D. Clock-in / Clock-out Shift *(Fase 3)*
-1. Klik tombol **Clock-in** di bar atas saat mulai bertugas.
-2. Klik **Clock-out** saat shift berakhir.
+### D. Clock-in / Clock-out Shift
+1. Buka menu **Shift**.
+2. Klik **Clock-in** saat mulai bertugas.
+3. Klik **Clock-out** saat shift berakhir.
+4. Lihat rekap shift hari ini di panel bawah.
 
 ---
 
 ## 3. Tugas Khusus Manager & Admin
-- **Kelola Tarif & Tambah Kamar:** Menu **Kamar** → tambah kamar baru atau ubah tarif per malam.
-- **Ubah / Batalkan Reservasi:** Hanya Manager/Admin yang dapat mengubah detail, membatalkan, atau menghapus (soft-delete) reservasi.
-- **Tutup Folio (`Settle`) & Void Tagihan:** Menu **Reservasi → Tab Folio** → klik **Settle Folio** saat pembayaran lunas, atau klik **Void** pada item tagihan dengan mengisi `void_reason` (tagihan tidak pernah dihapus permanen).
-- **Laporan Night Audit:** Menu **Laporan** → lihat ringkasan pendapatan, Service Charge, PB1 10%, dan rekap shift staf.
-- **Audit Log:** Menu **Audit Logs** → pantau riwayat perubahan data dan percobaan akses ditolak (`403`).
+- **Kelola Tarif & Tambah Kamar:** Menu **Kamar** → ubah status operasional (`available`/`cleaning`). Tambah/ubah kamar via API `POST /rooms` atau `PATCH /rooms/{id}`.
+- **Ubah / Batalkan Reservasi:** Hanya Manager/Admin yang dapat mengubah detail, membatalkan, atau menghapus (soft-delete) reservasi via API `PATCH /reservations/{id}` / `DELETE /reservations/{id}`.
+- **Tutup Folio (`Settle`) & Void Tagihan:** Menu **Folio** → klik **Settle Folio** saat pembayaran lunas, atau klik **Void** pada item tagihan di menu **POS** dengan mengisi `void_reason` (tagihan tidak pernah dihapus permanen).
+- **Laporan Night Audit:** Menu **Laporan** → pilih tanggal, lihat rekap folio settled: subtotal, service charge, PB1 10%, dan total per hari.
+- **Kelola Pengguna:** Menu **Pengguna** (admin only) → tambah user baru atau nonaktifkan (soft-delete). Ubah role/password via API `PATCH /users/{id}`.
+- **Audit Log:** Endpoint `GET /audit-logs` (API) → pantau riwayat perubahan data dan percobaan akses ditolak (`403`).
 
 ---
 
 ## 4. Status Implementasi
 
-Panduan ini menjelaskan alur kerja aplikasi lengkap. Status kode saat ini:
+Semua fitur sudah tersedia di UI dan API:
 
 | Bagian panduan | Status |
 |---|---|
-| Login, Reservasi (buat/ubah/check-in/check-out), status kamar, tarif kamar | ✅ tersedia (API Fase 1–2) |
-| Tutup folio (**Settle**) | ✅ tersedia (API Fase 1–2) |
-| Tambah/Void tagihan POS (bagian C) | ⏳ Fase 3 |
-| Clock-in/Clock-out shift (bagian D) | ⏳ Fase 3 |
-| Laporan Night Audit | ⏳ Fase 3 |
-| UI web (`frontend/`) | ⏳ menyusul; sementara gunakan dokumentasi API di `/docs` |
+| Login, Reservasi (buat/check-in/check-out/hapus pending), status kamar | ✅ UI + API |
+| Tutup folio (**Settle**), void tagihan POS | ✅ UI + API |
+| Tambah tagihan POS (bagian C) | ✅ UI + API |
+| Clock-in/Clock-out shift (bagian D) | ✅ UI + API |
+| Laporan Night Audit | ✅ UI + API |
+| Kelola pengguna (tambah, nonaktifkan) | ✅ UI + API |
+| Audit log | ✅ API (`GET /audit-logs`, manager/admin) |
 
-Selama UI belum ada, langkah menu di atas dijalankan lewat endpoint API
-(`/docs` menyediakan daftar interaktif). Jangan menganggap tombol/menu sudah ada
-di layar sebelum UI dirilis.
+Tombol yang tidak ada di UI (edit/patch reservasi, tambah/ubah kamar, ubah role user, audit log UI) tetap tersedia via API — lihat `http://127.0.0.1:8000/docs`.
