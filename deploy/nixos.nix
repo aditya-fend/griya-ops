@@ -8,6 +8,38 @@
 let
   cfg = config.services.griya-ops;
   appDir = "/opt/griya-ops";
+  dbPassword = builtins.replaceStrings [ "\n" "\r" ] [ "" "" ] (builtins.readFile cfg.database.passwordFile);
+  sessionSecret = builtins.replaceStrings [ "\n" "\r" ] [ "" "" ] (builtins.readFile cfg.sessionSecretFile);
+  deployScript = pkgs.writeText "griya-ops-deploy.sh" ''
+    #!/nix/store/${pkgs.bash}/bin/bash
+    set -eu
+    # Copy repo to appDir (first deploy)
+    if [ ! -d ${appDir}/backend ]; then
+      mkdir -p ${appDir}
+      cp -r /home/ohmycipuy/Projects/griya-persada-semarang/* ${appDir}/
+    fi
+    # Fix ownership
+    chown -R ${cfg.database.user}:${cfg.database.user} ${appDir}
+    cd ${appDir}
+    # Clear old build artifacts
+    rm -rf frontend/.next backend/.venv
+    # Run build as griyaops user
+    ${pkgs.util-linux}/bin/runuser -u ${cfg.database.user} -- ${pkgs.bash}/bin/bash -c "
+      cd ${appDir}/backend
+      ${pkgs.python3}/bin/python -m venv .venv
+      .venv/bin/pip install -r requirements.txt
+      cd ${appDir}/frontend
+      ${pkgs.bun}/bin/bun install
+      GRIYA_API_URL=http://127.0.0.1:8000 ${pkgs.bun}/bin/bun run build
+    "
+    # DB migrate
+    PGPASSWORD='${dbPassword}' \
+      ${pkgs.postgresql_16}/bin/psql -h ${cfg.database.host} -p ${toString cfg.database.port} \
+      -U ${cfg.database.user} -d ${cfg.database.name} -f ${appDir}/db/schema.sql
+    PGPASSWORD='${dbPassword}' \
+      ${pkgs.postgresql_16}/bin/psql -h ${cfg.database.host} -p ${toString cfg.database.port} \
+      -U ${cfg.database.user} -d ${cfg.database.name} -f ${appDir}/db/seed.sql
+  '';
 in {
   options.services.griya-ops = {
     enable = lib.mkEnableOption "GriyaOps hotel operations system";
@@ -18,14 +50,14 @@ in {
     };
     database = {
       host = lib.mkOption { type = lib.types.str; default = "localhost"; };
-      port = lib.mkOption { type = lib.types.portNumber; default = 5432; };
+      port = lib.mkOption { type = lib.types.port; default = 5432; };
       name = lib.mkOption { type = lib.types.str; default = "griyaops"; };
       user = lib.mkOption { type = lib.types.str; default = "griyaops"; };
       passwordFile = lib.mkOption { type = lib.types.path; description = "File containing DB password"; };
     };
     mqtt = {
       host = lib.mkOption { type = lib.types.str; default = "localhost"; };
-      port = lib.mkOption { type = lib.types.portNumber; default = 1883; };
+      port = lib.mkOption { type = lib.types.port; default = 1883; };
     };
     sessionSecretFile = lib.mkOption {
       type = lib.types.path;
@@ -47,29 +79,31 @@ in {
     services.postgresql = {
       enable = true;
       package = pkgs.postgresql_16;
-      authentication = lib.mkIf (cfg.database.passwordFile != null) ''
-        local all all md5
-        host all all 127.0.0.1/32 md5
-      '';
       ensureDatabases = [ cfg.database.name ];
       ensureUsers = [
-        { name = cfg.database.user;
-          passwordFile = cfg.database.passwordFile;
-          ensurePermissions = { DATABASE = cfg.database.name; EXTENSION = "btree_gist"; };
+        { name = "griyaops";
+          ensureDBOwnership = true;
         }
       ];
-      initialScript = pkgs.writeText "init-btree_gist.sql" ''
+      initialScript = pkgs.writeText "init-griyaops.sql" ''
         CREATE EXTENSION IF NOT EXISTS btree_gist;
+        CREATE ROLE griyaops WITH LOGIN;
+        ALTER ROLE griyaops WITH PASSWORD '${dbPassword}';
+        GRANT ALL PRIVILEGES ON DATABASE griyaops TO griyaops;
       '';
+      settings.timezone = "Asia/Jakarta";
     };
 
     # MQTT Broker
     services.mosquitto = {
       enable = true;
-      config = ''
-        listener ${toString cfg.mqtt.port}
-        allow_anonymous true
-      '';
+      listeners = [
+        {
+          port = cfg.mqtt.port;
+          address = "0.0.0.0";
+          settings.allow_anonymous = true;
+        }
+      ];
     };
 
     # App directory & repo
@@ -78,37 +112,18 @@ in {
     ];
 
     # Deploy app via systemd service that pulls & builds
+    # deployScript defined in let block above
     systemd.services.griya-ops-deploy = {
       description = "Deploy GriyaOps (clone, build, migrate)";
       wantedBy = [ "multi-user.target" ];
       after = [ "network-online.target" "postgresql.service" ];
-      wants = [ "network-online.target" ];
+      wants = [ "network-online.target" "postgresql.service" ];
+      path = [ pkgs.nodejs ];
       serviceConfig = {
         Type = "oneshot";
-        User = "griyaops";
-        WorkingDirectory = appDir;
-        ExecStartPre = "${pkgs.git}/bin/git clone --depth 1 <YOUR_REPO_URL> ${appDir} || true";
-        ExecStart = ''
-          set -eu
-          cd ${appDir}
-          ${pkgs.git}/bin/git pull
-          # Backend
-          cd backend
-          ${pkgs.python3}/bin/python -m venv .venv
-          .venv/bin/pip install -r requirements.txt
-          # Frontend
-          cd ../frontend
-          ${pkgs.bun}/bin/bun install
-          GRIYA_API_URL=http://127.0.0.1:8000 ${pkgs.bun}/bin/bun run build
-          # DB migrate
-          cd ..
-          PGPASSWORD=$(cat ${cfg.database.passwordFile}) \
-            ${pkgs.postgresql_16}/bin/psql -h ${cfg.database.host} -p ${cfg.database.port} \
-            -U ${cfg.database.user} -d ${cfg.database.name} -f db/schema.sql
-          PGPASSWORD=$(cat ${cfg.database.passwordFile}) \
-            ${pkgs.postgresql_16}/bin/psql -h ${cfg.database.host} -p ${cfg.database.port} \
-            -U ${cfg.database.user} -d ${cfg.database.name} -f db/seed.sql
-        '';
+        User = "root";
+        ExecStart = "${pkgs.bash}/bin/bash ${deployScript}";
+        RemainAfterExit = true;
       };
     };
 
@@ -123,10 +138,10 @@ in {
         User = "griyaops";
         WorkingDirectory = "${appDir}/backend";
         Environment = [
-          "GRIYA_DATABASE_URL=postgresql://${cfg.database.user}:$(cat ${cfg.database.passwordFile})@${cfg.database.host}:${cfg.database.port}/${cfg.database.name}"
+          "GRIYA_DATABASE_URL=postgresql://${cfg.database.user}:${dbPassword}@${cfg.database.host}:${toString cfg.database.port}/${cfg.database.name}"
           "GRIYA_SESSION_COOKIE_NAME=griya_session"
           "GRIYA_SESSION_TTL_MINUTES=480"
-          "GRIYA_SESSION_SECRET=$(cat ${cfg.sessionSecretFile})"
+          "GRIYA_SESSION_SECRET=${sessionSecret}"
           "GRIYA_SESSION_COOKIE_SECURE=false"
           "GRIYA_MQTT_HOST=${cfg.mqtt.host}"
           "GRIYA_MQTT_PORT=${toString cfg.mqtt.port}"
@@ -143,7 +158,7 @@ in {
       description = "GriyaOps Next.js Frontend";
       wantedBy = [ "multi-user.target" ];
       after = [ "griya-api.service" ];
-      requires = [ "griya-api.service" ];
+      requires = [ "griya-api.service" "griya-ops-deploy.service" ];
       serviceConfig = {
         Type = "simple";
         User = "griyaops";
@@ -151,6 +166,7 @@ in {
         Environment = [
           "GRIYA_API_URL=http://127.0.0.1:8000"
           "NODE_ENV=production"
+          "PATH=${pkgs.nodejs}/bin:${appDir}/frontend/node_modules/.bin"
         ];
         ExecStart = "${appDir}/frontend/node_modules/.bin/next start --port 3000";
         Restart = "on-failure";
@@ -193,7 +209,6 @@ in {
               proxyPass = "http://127.0.0.1:3000";
               extraConfig = ''
                 proxy_cache_valid 200 1y;
-                add_header Cache-Control "public, immutable" always;
               '';
             };
           };
@@ -212,7 +227,7 @@ in {
     # ACME certs (Let's Encrypt)
     security.acme = {
       acceptTerms = true;
-      email = "admin@${cfg.domain}";
+      defaults.email = "admin@${cfg.domain}";
       certs = {
         "${cfg.domain}" = {
           webroot = "/var/www/acme";
