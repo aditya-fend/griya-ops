@@ -5,6 +5,7 @@ from fastapi.responses import JSONResponse
 
 from .config import Settings, get_settings
 from .db import create_pool
+from .mqtt_worker import start_mqtt_worker, stop_mqtt_worker
 from .routers.audit_logs import router as audit_logs_router
 from .routers.auth import router as auth_router
 from .routers.folio_charges import router as folio_charges_router
@@ -24,9 +25,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def lifespan(_: FastAPI):
         # wait=False: aplikasi tetap start walau DB belum siap; /healthz melaporkan statusnya.
         pool.open(wait=False)
+        # Start MQTT worker (Phase 4)
+        mqtt_worker = start_mqtt_worker(settings)
         try:
             yield
         finally:
+            stop_mqtt_worker()
             pool.close()
 
     app = FastAPI(title="GriyaOps API", lifespan=lifespan)

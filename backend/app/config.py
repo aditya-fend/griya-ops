@@ -12,6 +12,11 @@ class Settings(BaseSettings):
     session_secret: str = "dev-only-change-me"
     session_cookie_secure: bool = False
 
+    # MQTT (Phase 4)
+    mqtt_host: str = "localhost"
+    mqtt_port: int = 1883
+    mqtt_topic: str = "griyaops/rooms/status"
+
 
 @lru_cache
 def get_settings() -> Settings:

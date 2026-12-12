@@ -20,6 +20,7 @@ psycopg==3.3.10
 psycopg-binary==3.3.10
 psycopg-pool==3.3.4
 pycparser==3.12
+paho-mqtt==2.1.0
 pydantic==2.14.4
 pydantic-settings==2.16.4
 pydantic_core==2.50.5
