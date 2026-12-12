@@ -50,6 +50,12 @@ Deploy     NixOS (systemd, nginx, Mosquitto, PostgreSQL) / Docker Compose
 Test       pytest (104 tes) · bun lint · bun build
 ```
 
+> **Catatan NixOS:** Project ini dibangun dan diuji di NixOS 26.05. Konfigurasi
+> systemd unit, PostgreSQL `initialScript`, dan Mosquitto listener berbeda dari
+> Debian/Ubuntu (pakai `nixos-rebuild switch` bukan `systemctl enable`).
+> `deploy/nixos.nix` deklaratif — di distro lain, sesuaikan unit file &
+> konfigurasi service. API dan database sama di semua distro.
+
 ## Fitur & Halaman UI
 
 | Halaman | Role minimal | Fungsi |
