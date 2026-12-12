@@ -1,0 +1,45 @@
+# Decision Log — GriyaOps
+
+Dokumen ini mencatat keputusan arsitektur, asumsi, dan trade-off yang diambil selama perancangan GriyaOps.
+
+---
+
+## 1. Status `pending` di Luar Constraint Anti Double-Booking
+- **Keputusan:** Constraint `EXCLUDE USING gist` hanya berlaku untuk `status IN ('confirmed', 'checked_in') AND deleted_at IS NULL`.
+- **Alasan:** Status `pending` berarti tamu baru menanyakan ketersediaan atau belum membayar DP ("pending bukan jaminan kamar"). Jika `pending` ikut mengunci kamar, staf lain tidak bisa mengonfirmasi tamu yang siap membayar.
+- **Trade-off:** Saat mengubah status dari `pending` ke `confirmed`, aplikasi harus siap menangani error constraint DB (`409 Conflict`) jika kamar sudah lebih dulu dikonfirmasi oleh reservasi lain.
+
+## 2. Pemisahan `folio_charges` dan Perhitungan Pajak di `folios`
+- **Keputusan:** `folio_charges` hanya menyimpan item tagihan mentah (`room`, `fnb`, `laundry`). Perhitungan `service_charge_amount`, `pb1_amount` (10%), dan `total` disimpan di `folios`.
+- **Alasan:** Menghindari duplikasi logika pajak per item dan memudahkan audit rekonsiliasi angka (`CHECK (total = subtotal + service_charge_amount + pb1_amount)`).
+
+## 3. Penegakan RBAC di Backend Dependency
+- **Keputusan:** Seluruh aturan `Resource × Aksi × Role` ditegakkan di FastAPI dependency, bukan hanya menyembunyikan tombol di Next.js.
+- **Alasan:** Mencegah bypass via API langsung dan memungkinkan pencatatan percobaan akses ilegal (`403`) ke `audit_logs`.
+
+## 4. Simulasi Modul Legacy (`backend/legacy/night_audit.py`)
+- **Keputusan:** Menyertakan 1 modul legacy yang ditulis eksplisit sebagai simulasi kode lama beserta catatan analisis sebelum refactor.
+- **Alasan:** Membuktikan kemampuan membaca, menganalisis risiko (misalnya penggunaan `float` untuk uang atau query tanpa transaksi atomik), dan merefactor kode existing secara aman.
+
+## 5. Pemetaan Status IoT ke `rooms.status`
+- **Keputusan:** Payload MQTT IoT (`occupied | vacant | cleaning_needed`) dipetakan di worker menjadi `rooms.status` (`occupied | available | cleaning`): `vacant → available`, `cleaning_needed → cleaning`, `occupied → occupied`.
+- **Alasan:** Menjaga satu sumber kosakata di database tanpa memaksa sensor IoT mengikuti skema internal.
+
+## 6. `audit_logs.actor_id` Nullable
+- **Keputusan:** `actor_id` dibuat nullable dengan kolom pendamping `actor_label` (mis. IP/email percobaan).
+- **Alasan:** Percobaan akses `401`/`403` dari request tanpa sesi valid tetap harus tercatat di `audit_logs`.
+
+## 7. Urutan & Pembulatan Pajak (`folios`)
+- **Keputusan:** Service charge dihitung atas `subtotal`, PB1 (10%) dihitung atas `subtotal + service_charge_amount`, menggunakan pembulatan `ROUND_HALF_UP` ke 2 desimal sebelum disimpan agar `CHECK (total = subtotal + service_charge_amount + pb1_amount)` selalu terpenuhi.
+
+## 8. Alternatif yang Ditolak
+- **UUID vs `bigint`:** Memilih UUID untuk primary key agar aman dari enumerasi ID di URL/API.
+- **JWT stateless vs Session Cookie:** Memilih **HTTP-only session cookie** (dengan `SameSite=Lax` + CSRF token) agar sesi dapat langsung dicabut saat role/user dinonaktifkan.
+
+## 9. Void Tagihan (`folio_charges`) Tanpa Hapus
+- **Keputusan:** Item di `folio_charges` tidak pernah dihapus (`DELETE`). Pembatalan hanya melalui `voided_at`, `voided_by`, dan `void_reason` (wajib diisi) oleh Manager/Admin, serta tercatat di `audit_logs`.
+- **Alasan:** Menjaga jejak audit finansial dan mencegah manipulasi tagihan tanpa alasan.
+
+## 10. Konsistensi `folios.subtotal` dari `folio_charges`
+- **Keputusan:** `folios.subtotal` dihitung ulang di **service layer** (dalam satu transaksi DB atomik dengan `SELECT ... FOR UPDATE` pada baris `folios`) setiap kali ada penambahan atau void pada `folio_charges` (`SUM(amount) WHERE voided_at IS NULL`), bukan melalui DB trigger. Dalam transaksi yang sama, `service_charge_amount`, `pb1_amount`, dan `total` wajib dihitung ulang sesuai urutan pembulatan pada Keputusan #7 agar `CHECK (total = subtotal + service_charge_amount + pb1_amount)` selalu terpenuhi.
+- **Alasan:** Menjaga logika perhitungan pajak & subtotal tetap eksplisit, mudah diuji di `pytest`, dan bebas dari side-effect tersembunyi di trigger.
