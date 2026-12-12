@@ -3,11 +3,11 @@ from fastapi.testclient import TestClient
 from app.config import Settings
 from app.main import create_app
 
-DEV_DB = "postgresql://127.0.0.1:55432/griyaops"
+from tests.conftest import TEST_DB_URL
 
 
 def test_health_ok() -> None:
-    with TestClient(create_app(Settings(database_url=DEV_DB))) as client:
+    with TestClient(create_app(Settings(database_url=TEST_DB_URL))) as client:
         response = client.get("/healthz")
 
     assert response.status_code == 200

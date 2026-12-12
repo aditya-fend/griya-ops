@@ -4,14 +4,14 @@ from fastapi.testclient import TestClient
 from app.config import Settings
 from app.deps import CurrentUser, require_roles
 from app.main import create_app
-from tests.conftest import DEV_DB, TEST_SECRET, login
+from tests.conftest import TEST_DB_URL, TEST_SECRET, login
 
 STAFF = ("staff@griyapersada.local", "GriyaStaff#2026")
 MANAGER = ("manager@griyapersada.local", "GriyaManager#2026")
 
 
 def test_require_roles_blocks_and_logs():
-    app = create_app(Settings(database_url=DEV_DB, session_secret=TEST_SECRET))
+    app = create_app(Settings(database_url=TEST_DB_URL, session_secret=TEST_SECRET))
 
     @app.get("/_test/manager-only")
     def manager_only(user: CurrentUser = Depends(require_roles("manager", "admin"))):
