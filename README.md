@@ -34,7 +34,7 @@ Walkthrough: login → kamar → reservasi → check-in → folio → POS → sh
 | **Audit trail + PII redaction** | `audit_logs` mencatat mutasi sensitif (CRUD users, reservations, folios, folio_charges, staff_shifts) dan 401/403, dengan `actor_label` untuk unauthenticated. `guest_name`/`guest_phone` di-redact. Note: `report.night_audit` (GET) log `actor_id=None` + `actor_label=IP` karena tidak set `request.state.user_id`. |
 | **Void-not-delete** | `folio_charges` tidak pernah di-`DELETE`; hanya `voided_at` + `void_reason` (Manager/Admin). |
 | **IoT via MQTT** | Room status update real-time: `occupied/vacant/cleaning_needed` → `occupied/available/cleaning`. Worker toleran broker mati. |
-| **Deploy NixOS deklaratif** | Satu file `deploy/nixos.nix`: PostgreSQL, Mosquitto, nginx, 2 systemd service. `nixos-rebuild switch` = deploy. |
+| **Deploy NixOS deklaratif** | Satu file `deploy/nixos.nix`: PostgreSQL, Mosquitto, nginx, 2 systemd service. Option `repoSrc` untuk path repo. `nixos-rebuild switch` = deploy. |
 | **Frontend production** | Next.js App Router + TypeScript, loading/empty/error states semua halaman, Motion animations, responsive mobile. |
 | **Domain hotel nyata** | Tax order service charge → PB1, `ROUND_HALF_UP`, status transition `pending→confirmed→checked_in→checked_out`, night audit report. |
 
