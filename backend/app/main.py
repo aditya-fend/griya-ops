@@ -5,10 +5,12 @@ from fastapi.responses import JSONResponse
 
 from .config import Settings, get_settings
 from .db import create_pool
+from .routers.audit_logs import router as audit_logs_router
 from .routers.auth import router as auth_router
 from .routers.folios import router as folios_router
 from .routers.reservations import router as reservations_router
 from .routers.rooms import router as rooms_router
+from .routers.users import router as users_router
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -31,6 +33,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(rooms_router)
     app.include_router(reservations_router)
     app.include_router(folios_router)
+    app.include_router(users_router)
+    app.include_router(audit_logs_router)
 
     @app.get("/healthz")
     def healthz() -> JSONResponse:
