@@ -1,42 +1,104 @@
 # GriyaOps
 
-Sistem operasional internal **Griya Persada Hotel Bandungan**: reservasi kamar,
-folio tamu (service charge + PB1 10%), RBAC `staff`/`manager`/`admin`, dan jejak
-audit. Dokumentasi sumber kebenaran ada di `documentation/` — mulai dari
-`documentation/idea/griya-ops.md` dan `documentation/docs/prd.md`.
+Sistem operasional hotel kecil (5 kamar) full-stack: **reservasi**, **folio tamu** (service charge 10% + PB1 10%), **RBAC 3 role**, **audit log**, **IoT room status via MQTT**, dan **UI Next.js**. Deployed secara deklaratif ke NixOS.
 
-## Status Fase
+## Demo
 
-| Fase | Isi | Status |
+### Video (2–3 menit)
+
+Walkthrough: login → kamar → reservasi → check-in → folio → POS → shift → laporan → user.
+
+<details>
+<summary>▶ Buka video demo</summary>
+
+[![GriyaOps Demo](assets/demo.mp4)](assets/demo.mp4)
+
+</details>
+
+### Screenshot
+
+**Login** — sesi HTTP-only cookie + CSRF double-submit, tanpa JWT.
+
+| Login | Kamar (IoT-ready) |
+|---|---|
+| <img src="assets/login.png" alt="Halaman login" width="480" /> | <img src="assets/rooms.png" alt="Halaman kamar dengan filter status" width="480" /> |
+
+---
+
+## Nilai Plus
+
+| Aspek | Detail |
+|---|---|
+| **Data integrity di level DB** | Anti double-booking via `EXCLUDE USING gist (tstzrange &&)` — bukan hanya aplikasi. `NUMERIC(12,2)` + `CHECK` invariant folio total. `btree_gist` extension. |
+| **RBAC enforced di backend** | 14 baris `Resource × Action × Role` via FastAPI dependencies. UI hanya mengikuti, bukan sumber keamanan. 104 tes pytest (allowed + denied). |
+| **Audit trail + PII redaction** | `audit_logs` mencatat mutasi sensitif, 401/403, dengan `actor_label` untuk unauthenticated. `guest_name`/`guest_phone` di-redact. |
+| **Void-not-delete** | `folio_charges` tidak pernah di-`DELETE`; hanya `voided_at` + `void_reason` (Manager/Admin). |
+| **IoT via MQTT** | Room status update real-time: `occupied/vacant/cleaning_needed` → `occupied/available/cleaning`. Worker toleran broker mati. |
+| **Deploy NixOS deklaratif** | Satu file `deploy/nixos.nix`: PostgreSQL, Mosquitto, nginx, 2 systemd service. `nixos-rebuild switch` = deploy. |
+| **Frontend production** | Next.js App Router + TypeScript, loading/empty/error states semua halaman, Motion animations, responsive mobile. |
+| **Domain hotel nyata** | Tax order service charge → PB1, `ROUND_HALF_UP`, status transition `pending→confirmed→checked_in→checked_out`, night audit report. |
+
+---
+
+## Tech Stack
+
+```
+Backend    FastAPI + Pydantic + psycopg (pool) + argon2-cffi + paho-mqtt
+Database   PostgreSQL 16 (btree_gist, NUMERIC, TIMESTAMPTZ Asia/Jakarta)
+Frontend   Next.js 16 + React 19 + TypeScript + Tailwind v4 + Motion
+Deploy     NixOS (systemd, nginx, Mosquitto, PostgreSQL) / Docker Compose
+Test       pytest (104 tes) · bun lint · bun build
+```
+
+## Fitur & Halaman UI
+
+| Halaman | Role minimal | Fungsi |
 |---|---|---|
-| 1–2 | DB schema + seed, auth sesi + RBAC + audit, rooms, reservations, folios, users, audit logs | ✅ API selesai & teruji |
-| 3 | POS `folio_charges`, `staff_shifts`, laporan night audit, UI laporan | ⏳ belum |
-| 4 | MQTT worker + simulator IoT | ⏳ belum |
+| `/login` | — | Auth sesi cookie + CSRF |
+| `/rooms` | staff | CRUD kamar, filter status, IoT device link |
+| `/reservations` | staff | CRUD reservasi, check-in/out, anti double-booking 409 |
+| `/folios` | manager | Folio detail, settle (service charge + PB1) |
+| `/pos` | staff | Tambah tagihan F&B / laundry, void (manager+) |
+| `/shifts` | staff | Clock-in/out, rekap shift (manager+) |
+| `/reports` | manager | Night audit: okupansi, folio, service charge, PB1 |
+| `/users` | admin | CRUD user, soft-delete, role management |
 
-## Cara Mencoba dalam 5 Menit
+## Cara Mencoba
 
-### Opsi A — Docker Compose (paling singkat)
+### Opsi A — NixOS (production-like)
+
+```bash
+# Di VM NixOS, import module ke /etc/nixos/configuration.nix:
+#   imports = [ ... /path/to/griya-ops/deploy/nixos.nix ];
+#   services.griya-ops = { ... };  # lihat deploy/README-NIXOS.md
+sudo nixos-rebuild switch
+systemctl status griya-api griya-web
+```
+
+### Opsi B — Docker Compose
 
 ```bash
 git clone <repo-url> griya-ops && cd griya-ops
 docker compose up --build -d
-docker compose ps                 # db healthy, api running
 curl -i http://127.0.0.1:8000/healthz
 ```
 
-Skema dan seed dimuat otomatis saat volume DB pertama kali dibuat.
-
-### Opsi B — Tanpa Docker (PostgreSQL lokal)
+### Opsi C — Manual
 
 ```bash
 cd backend
 python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
-cp .env.example .env              # sesuaikan GRIYA_DATABASE_URL
-# muat db/schema.sql lalu db/seed.sql ke database griyaops
+cp .env.example .env
+# muat db/schema.sql + db/seed.sql
 .venv/bin/uvicorn app.main:app --port 8000
+
+cd frontend
+bun install
+GRIYA_API_URL=http://127.0.0.1:8000 bun run build
+node_modules/.bin/next start --port 3000
 ```
 
-### Masuk dengan akun demo
+### Akun demo
 
 | Role | Email | Password |
 |---|---|---|
@@ -44,45 +106,23 @@ cp .env.example .env              # sesuaikan GRIYA_DATABASE_URL
 | `manager` | `manager@griyapersada.local` | `GriyaManager#2026` |
 | `staff` | `staff@griyapersada.local` | `GriyaStaff#2026` |
 
-```bash
-J=/tmp/griya-cookies.txt; rm -f $J
-curl -s -c $J -H 'Content-Type: application/json' \
-  -d '{"email":"staff@griyapersada.local","password":"GriyaStaff#2026"}' \
-  http://127.0.0.1:8000/auth/login
-CSRF=$(awk '$6=="griya_csrf"{print $7}' $J)
-curl -s -b $J http://127.0.0.1:8000/rooms
-```
-
-Semua mutasi butuh header `X-CSRF-Token` yang nilainya sama dengan cookie
-`griya_csrf`. Daftar endpoint interaktif: `http://127.0.0.1:8000/docs`.
-
-## Endpoint Utama (Fase 1–2)
-
-- `POST /auth/login`, `POST /auth/logout`, `GET /auth/me`
-- `GET /rooms`, `POST /rooms`, `PATCH /rooms/{id}`, `PATCH /rooms/{id}/status`
-- `GET|POST /reservations`, `PATCH|DELETE /reservations/{id}`,
-  `POST /reservations/{id}/check-in`, `POST /reservations/{id}/check-out`
-- `GET /folios`, `GET /folios/{id}`, `POST /folios/{id}/settle`
-- `GET|POST /users`, `PATCH|DELETE /users/{id}` (admin)
-- `GET /audit-logs` (manager/admin), `GET /healthz`
+Semua mutasi butuh header `X-CSRF-Token` (= cookie `griya_csrf`). API docs: `http://127.0.0.1:8000/docs`.
 
 ## Uji
 
 ```bash
-cd backend
-.venv/bin/pytest -q      # 87 tes: RBAC 10 baris, double-booking, matematika folio, sesi/CSRF
+cd backend && .venv/bin/pytest -q   # 104 tes
+cd frontend && bun run lint && bun run build
 ```
 
 ## Struktur
 
-```text
-backend/   FastAPI app, RBAC dependencies, legacy/night_audit.py, tests/
-db/        schema.sql + seed.sql
-deploy/    nginx.conf, griya-api.service, panduan deploy
-documentation/  idea + PRD + ERD + decisions + panduan staf + visual identity
-frontend/  scaffold Next.js (UI menyusul)
 ```
-
-Catatan: `docker-compose.yml` dan `deploy/` belum diverifikasi di mesin pengembangan
-(Docker daemon tidak aktif, nginx tidak terpasang) — lihat bagian verifikasi di
-`deploy/README.md`.
+backend/         FastAPI app, RBAC deps, MQTT worker, legacy/night_audit.py, tests/
+frontend/        Next.js App Router, 8 halaman UI, loading/empty/error states
+db/              schema.sql (7 tabel, EXCLUDE gist, CHECK invariant) + seed.sql
+deploy/          nixos.nix, nginx.conf, systemd units, README-NIXOS.md
+scripts/         iot_simulator.py
+documentation/   idea, PRD, ERD, decisions, staff-guide, visual-identity, demo-accounts
+assets/          demo.mp4, login.png, rooms.png
+```
